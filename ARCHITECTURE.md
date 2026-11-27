@@ -126,6 +126,17 @@ src/main/kotlin/mn/murray/pts/
 └── application.conf               ← optional HOCON for Ktor
 ```
 
+### Dashboard rendering
+
+`Dashboard.kt` renders `/app` as the landing page: personal overdue and due-this-week task summaries plus project
+progress links. It reuses the Projects status mapper (`chipClass`), the Assigned-board due formatter (`formatDue`) and
+priority mapper (`prioClass`), the shared `chip`/`prio` labels, `task-title`/`task-meta` text, `board-empty-line` empty
+states and the existing progress bar. Those helpers are `internal` so Calendar, Other Tasks, Team, Assigned Tasks and
+the Dashboard cannot drift into private copies. `app.css` keeps the page-specific rules in one commented **Dashboard**
+section; pointer/focus feedback reads the existing motion and `--focus-ring` tokens, and the universal reduced-motion
+block in `base.css` still applies. Routes, permissions, query parameters, forms, ids, `data-*` attributes and backend
+contracts are unchanged.
+
 ## Data model (SQLite)
 
 Real foreign keys replace the current string-name joins. **This is a semantic change** — flag if you want to keep name-based joins instead.

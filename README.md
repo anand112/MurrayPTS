@@ -402,6 +402,12 @@ zero so a `transitionend` or `animationend` still fires and no script hangs wait
 pinned to 1 so a spinner stops instead of spinning quickly
 (**[Stage 133](STAGE-HISTORY.md#stage-133)**).
 
+The Dashboard uses those same components rather than a second visual system: `Dashboard.kt` renders project status
+with the shared `chip`, task priority with `prio`, due dates through the Assigned board's formatter, and empty states
+with `board-empty-line`. Its one commented section in `app.css` owns only the fluid grids and card layout; pointer and
+keyboard feedback uses the existing duration, easing and focus-ring tokens, with reduced motion still handled by
+`base.css` (**[Stage 151](STAGE-HISTORY.md#stage-151)**).
+
 Both stylesheets and `kanban.js` changed, so an open tab needs **Ctrl+F5** once — including the sign-in page, which is
 where the focus ring shows up first and where reduced motion applies too.
 

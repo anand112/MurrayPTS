@@ -11392,3 +11392,48 @@ instead of the sidebar's flex basis; or moving focus away from the still-visible
 **Verified.** The full `.\gradlew.bat test` suite passed **786 tests / 56 classes / 0 failures**. `DashboardRenderTest` covers urgency, personal scope, empty states, progress links and responsive styling; Assigned-task and shell tests cover filter persistence and navigation. `git diff --check` passed. No distribution was installed, and no signed-in manual browser pass was performed.
 
 **Never re-propose:** redirecting `/app` to Projects instead of a Dashboard; losing overdue or due-this-week filters when opening or updating a task from the filtered Assigned board; or adding a third media query, a new motion rule, or new design tokens for the dashboard.
+
+<a id="stage-151"></a>
+
+## Stage 151 — Dashboard joins the shared component and motion system (2026-11-27, no migration, Kotlin + CSS + test + docs)
+
+**Audit.** Stage 150 added the landing page but left its old-app header comment, duplicate imports, plain project status
+and priority text, ISO due dates and a private empty-state class. Its rules were scattered before `.pin-btn`, including
+obsolete duplicates. Projects already owns the canonical status-chip mapping; Assigned Tasks owns the due-date formatter
+and priority mapping; Calendar, Other Tasks and Team carried identical private copies of those helpers. Stages 132 and
+135–150, plus DesignTokens, Motion, Typography and LabelSystem, were re-read before changing anything.
+
+**What changed.** `Dashboard.kt` now has a page-only comment and one import per symbol, renders project status with
+`chip ${chipClass(project.status)}`, task priority with `prio ${prioClass(task.priority)}`, due dates through the
+Assigned board's `formatDue`, and all empty messages with `board-empty-line`; the wording is unchanged. Project names
+and task titles/metadata use the shared `pname`, `task-title` and `task-meta` conventions. `chipClass`, `formatDue` and
+`prioClass` are `internal`, and the identical private copies in Calendar, Other Tasks and Team were removed rather than
+copied. One commented Dashboard section in `app.css` now owns only its grids and card/link layout; obsolete
+`dashboard-section-title`, `dashboard-task-title`, `dashboard-task-meta`, `dashboard-empty` and
+`dashboard-project-status` rules are gone. Metric links, urgency cards, task cards and project cards have the Projects
+recipe of surface, border and focus-ring feedback using only existing duration, easing and focus tokens. `base.css`'s
+universal reduced-motion block removes the transition. Routes, permissions, `?due=`/`&edit=`, ids, `data-*`, forms,
+backend contracts and behavior are unchanged. README and Architecture describe only this markup/CSS arrangement.
+
+**Verified.** The seven required focused suites passed after markup (**88 tests / 7 suites**) and after CSS (**89 tests /
+7 suites**), with zero failures, errors or skipped tests; `MotionTest` passed without weakening its exact marker. The full
+suite passed **835 tests / 59 suites / 0 failures / 0 errors / 0 skipped**, `BUILD SUCCESSFUL in 6m 11s`. A headless
+Chrome 158 review compared Dashboard, Projects and Assigned Tasks at exact 1280px, 768px and 375px widths in light and
+dark: 18 viewport screenshots, six full-page Dashboard captures and six three-page contact sheets. Every Dashboard
+case had no page overflow or console error and contained two metric links, two urgency cards, five task cards, nineteen
+project cards, nineteen shared status chips, five shared priority badges and one shared empty state. Minimum measured
+text contrast was **5.1:1**. Hover passed on all four targets; keyboard focus passed on metric links, task cards and
+project cards with solid 2px outlines, and urgency cards correctly used `:focus-within`. Reduced motion computed to at
+most `1e-05s` (Chrome's serialization of 0.01ms). Assigned Tasks retained its pre-existing **8px page overflow at
+375px** in both themes (368px content in a 360px viewport); it was recorded, not changed, because this stage is
+Dashboard-only. The review used a script-generated throwaway password, `PTS_DB_PATH` under `%TEMP%`, demo data,
+`PTS_ADMIN_EMPNO=EMP9000`, port 8090, disabled alerts and SMTP dry-run; the exact JVM was stopped and the temporary
+database/profile removed, with port 8090 then closed. The real database was never opened or read.
+
+**Never re-propose:** **Stage 151 supersedes only Stage 150's Dashboard motion-rule ban**, and only for pointer/focus
+feedback using existing `--dur-*`, `--ease-*` and `--focus-ring` tokens with the existing reduced-motion coverage. Stage
+150's ban on new tokens and a third media query remains. Do not add literal durations, bare `ease`, a second token
+table, font files, inline scripts, decorative cards/icons/gradients, or new width queries; do not scatter Dashboard
+rules or restore duplicate/obsolete ones; do not copy status, priority or date helpers instead of sharing them; do not
+change wording, routes, permissions, query parameters, ids, `data-*`, forms or backend behavior for presentation; and do
+not redirect `/app` away from the Dashboard or lose the Assigned board's due/edit filters.
