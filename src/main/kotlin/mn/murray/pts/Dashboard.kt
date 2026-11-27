@@ -1,11 +1,9 @@
 package mn.murray.pts
 
-import mn.murray.pts.domain.*
-
 import kotlinx.html.DIV
 import kotlinx.html.a
 import kotlinx.html.div
-import kotlinx.html.h2
+import kotlinx.html.h3
 import kotlinx.html.p
 import kotlinx.html.span
 import mn.murray.pts.domain.STATUS_COMPLETED
@@ -17,23 +15,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeParseException
 import java.time.temporal.TemporalAdjusters
 
-// The dashboard lives here; the other page renderers are split by feature:
-// - Projects.kt: projectsContent(), projectTable()
-// - AssignedTasks.kt: assignedTasksContent()
-// - Team.kt: teamContent()
-// - Forecasts.kt: forecastsContent()
-// - Lessons.kt: lessonsContent()
-// - OtherTasks.kt: otherTasksContent(), the backlog board's own columns, popup and toggle
-// - Todo.kt: todoContent()
-// - AccessControl.kt: accessContent()
-// - Settings.kt: settingsContent()
-// - DashboardCommon.kt: appPage(), navItems(), ICONS, themeScript()
-
-// CSS and JavaScript have been extracted to resources:
-// - src/main/resources/styles.css
-// - src/main/resources/theme.js
-// - src/main/resources/kanban.js
-// - src/main/resources/logo.json
+// Dashboard landing page: personal due-work summaries and project progress links.
 
 enum class TaskDueFilter(val key: String, val title: String, val emptyMessage: String) {
     OVERDUE("overdue", "Overdue", "Nothing overdue — your work is clear."),
@@ -85,11 +67,11 @@ fun DIV.dashboardContent(session: UserSession, today: LocalDate = LocalDate.now(
     val projects = ProjectService.all().sortedBy { it.code }
     val measuredProgress = TaskService.progressByProject()
     div("card-panel dashboard-project-panel") {
-        h2("dashboard-section-title") { +"Project progress" }
+        h3 { +"Project progress" }
         if (projects.isEmpty()) {
-            p("dashboard-empty") {
+            p("board-empty-line") {
                 +"No projects yet. "
-                a(href = "/app/projects") { +"Open Projects" }
+                a(href = "/app/projects", classes = "row-link") { +"Open Projects" }
                 +" to get started."
             }
         } else {
@@ -99,8 +81,8 @@ fun DIV.dashboardContent(session: UserSession, today: LocalDate = LocalDate.now(
                     a(href = "/app/projects/${project.id}", classes = "dashboard-project") {
                         div("dashboard-project-heading") {
                             span("code") { +project.code }
-                            span("dashboard-project-name") { +project.name }
-                            span("dashboard-project-status") { +project.status }
+                            span("pname dashboard-project-name") { +project.name }
+                            span("chip ${chipClass(project.status)}") { +project.status }
                         }
                         div("dashboard-progress-row") {
                             div("progress dashboard-progress") {
@@ -123,12 +105,12 @@ fun DIV.dashboardContent(session: UserSession, today: LocalDate = LocalDate.now(
 private fun DIV.urgencyCard(filter: TaskDueFilter, tasks: List<TaskItem>) {
     div("card-panel dashboard-urgency-card") {
         a(href = "/app/assigned-tasks?due=${filter.key}", classes = "dashboard-metric-link") {
-            h2("dashboard-section-title") { +filter.title }
+            h3 { +filter.title }
             span("dashboard-count") { +"${tasks.size}" }
             span("dashboard-action") { +"Open filtered task list" }
         }
         if (tasks.isEmpty()) {
-            p("dashboard-empty") { +filter.emptyMessage }
+            p("board-empty-line") { +filter.emptyMessage }
         } else {
             div("dashboard-task-list") {
                 tasks.take(5).forEach { task ->
@@ -136,10 +118,13 @@ private fun DIV.urgencyCard(filter: TaskDueFilter, tasks: List<TaskItem>) {
                         href = "/app/assigned-tasks?due=${filter.key}&edit=${task.id}",
                         classes = "dashboard-task",
                     ) {
-                        span("dashboard-task-title") { +task.title }
-                        span("dashboard-task-meta") {
+                        span("task-title") { +task.title }
+                        span("task-meta") {
                             val context = if (task.projectCode.isNotBlank()) task.projectCode else "Other tasks"
-                            +"$context · Due ${task.due} · ${task.priority}"
+                            +"$context · "
+                            span("due") { +"📅 ${formatDue(task.due)}" }
+                            +" · "
+                            span("prio ${prioClass(task.priority)}") { +task.priority }
                         }
                     }
                 }

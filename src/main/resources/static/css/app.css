@@ -196,36 +196,6 @@ table.projects-table td.c-code .code, .group-head .code, .mpop-title .code { fon
 .progress { display: inline-block; width: 110px; height: 8px; border-radius: var(--r-xs); background: var(--input-bg); overflow: hidden; vertical-align: middle; }
 .progress .bar { height: 100%; background: var(--accent); }
 .pct { margin-left: var(--sp-2); font-size: var(--fs-7); color: var(--muted); }
-.dashboard-urgency, .dashboard-project-list {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
-    gap: var(--sp-4);
-}
-.dashboard-urgency-card { min-width: 0; margin-bottom: 0; }
-.dashboard-section-title { margin: 0 0 var(--sp-3); font-size: var(--fs-12); font-weight: 700; color: var(--title); }
-.dashboard-metric-link { display: flex; flex-direction: column; align-items: flex-start; color: var(--title); text-decoration: none; }
-.dashboard-count { font-size: var(--fs-15); font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.dashboard-action { margin-top: var(--sp-2); color: var(--accent-ink); font-size: var(--fs-8); font-weight: 600; }
-.dashboard-task-list { display: grid; gap: var(--sp-2); margin-top: var(--sp-4); }
-.dashboard-task {
-    display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0;
-    padding: var(--sp-3); border: 1px solid var(--input-border); border-radius: var(--r-md);
-    color: var(--title); text-decoration: none; overflow-wrap: anywhere;
-}
-.dashboard-task-title { font-size: var(--fs-9); font-weight: 700; }
-.dashboard-task-meta { color: var(--muted); font-size: var(--fs-7); }
-.dashboard-empty { margin: var(--sp-3) 0 0; color: var(--muted); font-size: var(--fs-8); line-height: 1.5; }
-.dashboard-empty a { color: var(--accent-ink); font-weight: 600; }
-.dashboard-project {
-    display: block; min-width: 0; padding: var(--sp-4);
-    border: 1px solid var(--input-border); border-radius: var(--r-md);
-    background: var(--input-bg); color: var(--title); text-decoration: none;
-}
-.dashboard-project-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--sp-2); }
-.dashboard-project-name { min-width: 0; flex: 1; font-size: var(--fs-9); font-weight: 700; overflow-wrap: anywhere; }
-.dashboard-project-status { color: var(--muted); font-size: var(--fs-7); }
-.dashboard-progress-row { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-3); }
-.progress.dashboard-progress { display: block; width: auto; min-width: 0; flex: 1; }
 .pin-btn { border: 1px solid var(--input-border); background: var(--input-bg); color: var(--muted); border-radius: var(--r-sm); padding: var(--sp-1) 10px; font-size: var(--fs-7); cursor: pointer; white-space: nowrap; }
 .pin-btn.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .pin-btn {
@@ -1776,6 +1746,54 @@ html.js body.sidebar-rail .nav-item .pill {
 .search-title { font-size: var(--fs-11); font-weight: 600; line-height: 1.4; }
 .search-detail { font-size: var(--fs-8); line-height: 1.45; color: var(--muted); }
 .mtabbar { display: none; }
+
+/* ---- Dashboard -----------------------------------------------------------------------------
+   The landing page uses the app's existing panels, project names, task text, status chips, priority badges,
+   progress bar and empty-state line. Only its two fluid grids and the card/link layout live here.
+
+   Pointer and keyboard feedback follows the Projects rows: the surface moves to --input-bg, the border answers
+   a hover, and --focus-ring marks keyboard focus beside base.css's universal outline. Stage 151 lifts Stage 150's
+   dashboard motion ban only for this feedback; every duration and curve still comes from the existing table, and
+   base.css's reduced-motion block takes the transition away for readers who ask for that. */
+.dashboard-urgency, .dashboard-project-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+    gap: var(--sp-4);
+}
+.dashboard-urgency-card { min-width: 0; margin-bottom: 0; }
+.dashboard-metric-link { display: flex; flex-direction: column; align-items: flex-start; color: var(--title); text-decoration: none; }
+.dashboard-count { font-size: var(--fs-15); font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.dashboard-action { margin-top: var(--sp-2); color: var(--accent-ink); font-size: var(--fs-8); font-weight: 600; }
+.dashboard-task-list { display: grid; gap: var(--sp-2); margin-top: var(--sp-4); }
+.dashboard-task {
+    display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0;
+    padding: var(--sp-3); border: 1px solid var(--input-border); border-radius: var(--r-md);
+    background: var(--card-bg); color: var(--title); text-decoration: none; overflow-wrap: anywhere;
+}
+.dashboard-project {
+    display: block; min-width: 0; padding: var(--sp-4);
+    border: 1px solid var(--input-border); border-radius: var(--r-md);
+    background: var(--card-bg); color: var(--title); text-decoration: none;
+}
+.dashboard-project-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--sp-2); }
+.dashboard-project-name { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.dashboard-progress-row { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-3); }
+.progress.dashboard-progress { display: block; width: auto; min-width: 0; flex: 1; }
+
+.dashboard-metric-link, .dashboard-urgency-card, .dashboard-task, .dashboard-project {
+    transition: color var(--dur-1) var(--ease-std), background-color var(--dur-1) var(--ease-std),
+        border-color var(--dur-1) var(--ease-std), box-shadow var(--dur-1) var(--ease-std),
+        transform var(--dur-1) var(--ease-std);
+}
+.dashboard-metric-link:hover, .dashboard-metric-link:focus-visible { color: var(--accent-ink); }
+.dashboard-urgency-card:hover, .dashboard-urgency-card:focus-within { background: var(--input-bg); }
+.dashboard-urgency-card:focus-within { border-color: var(--focus-ring); }
+.dashboard-task:hover, .dashboard-task:focus-visible,
+.dashboard-project:hover, .dashboard-project:focus-visible {
+    background: var(--input-bg);
+    border-color: var(--border-strong);
+}
+.dashboard-task:focus-visible, .dashboard-project:focus-visible { border-color: var(--focus-ring); }
 
 /* ---- Motion (Stage B) -------------------------------------------------------------------------
    Stage A gave the app a scale for sizes; this is the same claim about time. `--dur-1` and `--dur-2`
