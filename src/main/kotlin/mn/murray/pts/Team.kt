@@ -466,23 +466,7 @@ private fun TBODY.departmentRow(department: String, people: Int) {
     }
 }
 
-private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-
-private fun formatDue(iso: String): String {
-    val parts = iso.split("-")
-    if (parts.size != 3) return iso
-    val m = parts[1].toIntOrNull() ?: return iso
-    val d = parts[2].toIntOrNull() ?: return iso
-    return "%02d %s %s".format(d, MONTHS[m - 1], parts[0])
-}
-
 private fun taskCode(id: Int): String = "T-${id.toString().padStart(5, '0')}"
-
-private fun prioClass(priority: String): String = when (priority) {
-    "High" -> "p-high"
-    "Medium" -> "p-med"
-    else -> "p-low"
-}
 
 private fun taskColor(status: String): String = when (status) {
     "In progress" -> "#e0a800"

@@ -2305,14 +2305,14 @@ fun backlogFormOf(
 )
 
 // --- Card formatting helpers -------------------------------------------------------------
-/* File-private, like the same little formatters in Team.kt and Settings.kt: every view file
-   owns its own copy, so adding a shared one here could not resolve against those. */
+/* The Assigned board and Dashboard share the exact due-date format and priority classes. Task codes stay
+   file-private; the two shared helpers are internal so either page can change them in one place. */
 
 private fun taskCode(id: Int): String = "T-${id.toString().padStart(5, '0')}"
 
 private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
-private fun formatDue(iso: String): String {
+internal fun formatDue(iso: String): String {
     val p = iso.split("-")
     if (p.size != 3) return iso
     val m = p[1].toIntOrNull() ?: return iso
@@ -2342,7 +2342,7 @@ internal fun statusSlug(status: String): String = when (status) {
     else -> "s-notstarted"
 }
 
-private fun prioClass(priority: String): String = when (priority) {
+internal fun prioClass(priority: String): String = when (priority) {
     "High" -> "p-high"
     "Medium" -> "p-med"
     else -> "p-low"

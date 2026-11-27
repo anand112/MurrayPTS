@@ -555,16 +555,3 @@ private fun TaskItem.overlaps(month: YearMonth): Boolean {
     val (from, to) = spanOf(this) ?: return false
     return !from.isAfter(month.atEndOfMonth()) && !to.isBefore(month.atDay(1))
 }
-
-/**
- * The chip colour for a status. **Stage 96** removed the translation this sat behind: the calendar's list used to
- * print a card's own word and colour it through `taskStatusChip`, which mapped *In progress* onto the project word
- * *Ongoing*, because the two boards named the same stage differently. One vocabulary now, so one key list.
- */
-private fun chipClass(status: String): String = when (status) {
-    "In progress" -> "ontrack"
-    "Blocked" -> "atrisk"
-    "Completed" -> "done"
-    "On hold" -> "onhold"
-    else -> "planning"
-}

@@ -740,22 +740,6 @@ private fun DIV.openBacklogCard(task: TaskItem, showBucketId: Int, mayMove: Bool
     }
 }
 
-/* The backlog card's own formatting, file-private like every other view here — TaskBoard.kt
-   keeps an identical private set for the task cards it renders. What is *not* copied is the stage tint: a colour
-   is the one thing two boards must not be allowed to drift apart on, so the card above reads TaskBoard's internal
-   [statusSlug] the same way it already reads its internal [statusDot] for the column dots. */
-private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-
-private fun formatDue(iso: String): String {
-    val p = iso.split("-")
-    if (p.size != 3) return iso
-    val m = p[1].toIntOrNull() ?: return iso
-    val d = p[2].toIntOrNull() ?: return iso
-    return "%02d %s %s".format(d, MONTHS[m - 1], p[0])
-}
-
-private fun prioClass(priority: String): String = when (priority) {
-    "High" -> "p-high"
-    "Medium" -> "p-med"
-    else -> "p-low"
-}
+/* Backlog cards share TaskBoard's internal [formatDue] and [prioClass] with the Assigned board and Dashboard.
+   The stage tint is shared too: the card above reads [statusSlug] the same way it reads [statusDot] for the
+   column dots, so the two boards cannot drift apart on what a status means. */

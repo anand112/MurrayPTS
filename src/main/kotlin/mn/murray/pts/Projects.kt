@@ -1520,7 +1520,8 @@ private fun formatRevenue(project: Project): String =
  */
 private fun money(value: Double): String = groupedAmount(if (value <= 0.0) 0.0 else value)
 
-private fun chipClass(status: String): String = when (status) {
+/** Shared with the Dashboard so a project status always means the same semantic chip colour. */
+internal fun chipClass(status: String): String = when (status) {
     "In progress" -> "ontrack"
     "Blocked" -> "atrisk"
     "Completed" -> "done"
