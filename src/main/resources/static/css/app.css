@@ -21,6 +21,8 @@ html[data-accent="amber"] { --accent: #c07c10; --accent-strong: #8a5a06; --accen
                  --accent-ink: #8a5a06; --focus-ring: var(--accent-ink); }
 html[data-accent="amber"][data-theme="dark"] { --accent-soft: #33260f; --accent-ink: #c0903c; --focus-ring: var(--accent-ink); }
 body.app-body { display: block; padding: 0; background: var(--main-bg); }
+/* The dark login gradient belongs to the unauthenticated shell, not the signed-in app surface. */
+html[data-theme="dark"] body.app-body { background: var(--main-bg); }
 /* Keep the page's inline edge reserved: filtering a tall board down to one row must not move the toolbar. */
 html { scrollbar-gutter: stable; }
 .app { display: flex; min-height: 100vh; }
@@ -196,8 +198,6 @@ table.projects-table td.c-code .code, .group-head .code, .mpop-title .code { fon
 .progress { display: inline-block; width: 110px; height: 8px; border-radius: var(--r-xs); background: var(--input-bg); overflow: hidden; vertical-align: middle; }
 .progress .bar { height: 100%; background: var(--accent); }
 .pct { margin-left: var(--sp-2); font-size: var(--fs-7); color: var(--muted); }
-.pin-btn { border: 1px solid var(--input-border); background: var(--input-bg); color: var(--muted); border-radius: var(--r-sm); padding: var(--sp-1) 10px; font-size: var(--fs-7); cursor: pointer; white-space: nowrap; }
-.pin-btn.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .pin-btn {
     min-height: var(--control-h-sm); display: inline-flex; align-items: center; justify-content: center;
     gap: var(--sp-1); padding: var(--sp-1) var(--sp-2); border: 1px solid var(--input-border);
@@ -628,14 +628,14 @@ table.lessons-table .code { color: var(--title); font-weight: 800; font-size: va
    both themes; the pick comes from the account, not from the row. */
 .ll-person { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
 .ll-person-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-.ll-a1 { background: #5b7fd4; color: #fff; }
-.ll-a2 { background: #4a9d7a; color: #fff; }
-.ll-a3 { background: #c2772b; color: #fff; }
+.ll-a1 { background: #5070bf; color: #fff; }
+.ll-a2 { background: #397f60; color: #fff; }
+.ll-a3 { background: #9c6220; color: #fff; }
 .ll-a4 { background: #8a5a9d; color: #fff; }
 .ll-a5 { background: #b3566b; color: #fff; }
-.ll-a6 { background: #3f8ba8; color: #fff; }
+.ll-a6 { background: #367b95; color: #fff; }
 html[data-theme="dark"] .ll-a1 { background: #4a6bb5; }
-html[data-theme="dark"] .ll-a2 { background: #3d8566; }
+html[data-theme="dark"] .ll-a2 { background: #377a59; }
 html[data-theme="dark"] .ll-a3 { background: #a5651f; }
 html[data-theme="dark"] .ll-a4 { background: #74488a; }
 html[data-theme="dark"] .ll-a5 { background: #94445a; }
@@ -697,7 +697,8 @@ table.team-sheet col.t-email { width: 19%; }
 table.team-sheet col.t-tasks { width: 9%; }
 table.team-sheet col.t-actions { width: 10%; }
 table.team-sheet th, table.team-sheet td { overflow-wrap: anywhere; }
-table.team-sheet td.t-tasks { text-align: center; font-weight: 700; color: var(--title); }
+table.team-sheet th.t-tasks, table.team-sheet td.t-tasks { text-align: right; font-variant-numeric: tabular-nums; }
+table.team-sheet td.t-tasks { font-weight: 700; color: var(--title); }
 table.team-sheet td.t-actions { text-align: right; }
 /* The employee number is the row's address, the same reading the lesson sheet gives its project code:
    `.code` is the same monospace face, but a quiet caption elsewhere and a primary label here. */
@@ -1873,6 +1874,10 @@ body.kanban-dragging .kanban { scroll-snap-type: none; }
    opacity fade moves no text, so the pass that proves the geometry is unchanged can compare computed boxes
    before and after this stage and find them equal to the pixel. */
 @keyframes pts-view-in { from { opacity: 0 } to { opacity: 1 } }
+/* The phone shell changes geometry when app.js marks the document. Keep the no-JS fallback out of the
+   first paint so that marker cannot move an already-visible sidebar/main pair; with scripting off the
+   same rule reveals the stacked shell when the short tokenized wait ends. Reduced motion removes it. */
+@keyframes pts-shell-ready { 0%, 99% { visibility: hidden } 100% { visibility: visible } }
 
 .content { animation: pts-view-in var(--dur-2) var(--ease-out); }
 
@@ -1893,6 +1898,10 @@ body.kanban-dragging .kanban { scroll-snap-type: none; }
 
 @media (max-width: 900px) {
     .app { display: block; }
+    /* app.js is parser-blocking at the end of the shell, but a browser may paint before it arrives.
+       The fallback stays invisible until that marker has had one short frame to land; no-JS readers
+       still get the stacked sidebar, and reduced motion reveals it immediately. */
+    html:not(.js) .app { animation: pts-shell-ready var(--dur-2) var(--ease-out) both; }
     .main { padding: var(--sp-5) var(--sp-4); }
 
     /* Projects keeps one search row and lets the two labelled sort fields share the row below it. */
@@ -2144,4 +2153,23 @@ html[data-theme="dark"] .nav-close .glyph-filled { display: block; }
     body:has(#projectSearch) .board-results > .filter-tabs { margin-bottom: var(--sp-3); }
     .board-results > .card-panel:has(table.projects-table) { padding: var(--sp-3); }
     body:has(#projectSearch) .board-results .group-head { gap: var(--sp-2); }
+
+    /* The Assigned project picker keeps its label and button on one line while the select takes the rest. */
+    form.assigned-project-filter .board-key { flex: 1 1 auto; min-width: 0; }
+    form.assigned-project-filter .board-key select { flex: 1 1 auto; width: 0; min-width: 0; }
+    form.assigned-project-filter .submit { flex: 0 0 auto; }
+
+    /* Lesson filters wrap as complete label/select pairs; the table keeps its own horizontal scroller. */
+    .ll-toolbar .ll-pickers { flex: 1 1 100%; min-width: 0; flex-wrap: wrap; }
+    .ll-toolbar .ll-pickers .board-key { flex: 1 1 auto; min-width: 0; }
+    .ll-toolbar .ll-pickers .board-key select { flex: 1 1 auto; width: 0; min-width: 0; }
+    .ll-toolbar .ll-tail { flex: 1 1 100%; min-width: 0; margin-left: 0; flex-wrap: wrap; }
+
+    /* Settings catalogue names may shrink, and the bucket add caption owns its own line. */
+    .type-row .chip { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    #bucketDefaults .board-toolbar .board-key { flex: 1 1 auto; min-width: 0; max-width: 100%; }
+    #bucketDefaults .board-toolbar .board-key select { flex: 1 1 auto; width: 0; min-width: 0; }
+    form.bucket-add { flex-wrap: wrap; }
+    form.bucket-add .bucket-add-for { flex: 1 1 100%; }
+    form.bucket-add input { flex: 1 1 auto; min-width: 0; }
 }
