@@ -11437,3 +11437,52 @@ table, font files, inline scripts, decorative cards/icons/gradients, or new widt
 rules or restore duplicate/obsolete ones; do not copy status, priority or date helpers instead of sharing them; do not
 change wording, routes, permissions, query parameters, ids, `data-*`, forms or backend behavior for presentation; and do
 not redirect `/app` away from the Dashboard or lose the Assigned board's due/edit filters.
+
+<a id="stage-152"></a>
+
+## Stage 152 — whole-interface spacing, alignment and first-paint polish (2026-11-30, no migration, CSS + Kotlin guard + test + docs)
+
+**Audit.** Stages 132 and 135–151 "Never re-propose" notes and the DesignTokens, Motion, Typography and
+LabelSystem rules were re-read first. A headless Chrome 158 baseline covered 150 cases: 25 page/dialog states at
+1280px, 768px and 375px in light and dark, including a real Kanban drag in every viewport/theme. Each case measured
+page overflow, console output, text contrast, visible keyboard focus, reduced motion, layout shift, spacing,
+alignment and text, and produced a screenshot outside the repository. The baseline found 10 page-overflow cases,
+54 contrast-failure cases, 24 focus flags, 48 raw layout-shift cases over 0.1, six expected 404-console cases and
+six successful drags. Diagnosis separated real defects from harness assumptions: some dark contrast failures came
+from the login gradient leaking onto the authenticated body, some focus flags ignored the visible box-shadow ring,
+and some layout shifts happened before first paint. The real defects included Assigned Tasks' 8px phone overflow,
+Lessons and Settings phone overflow, low-contrast lesson avatars, centered Settings counts and five post-paint shell
+shifts.
+
+**What changed.** `app.css` now keeps the dark login gradient off `body.app-body`, darkens the six lesson-avatar
+fills to preserve AA with white initials, removes the older duplicate `.pin-btn` rules, and adds only containment
+inside the existing 520px query: the Assigned filter gives its select the remaining width while **Show** stays on
+one line; Lessons wraps complete filter pairs and its action tail; Settings ellipsizes long catalogue names,
+shrinks its category select, wraps the bucket-add row, and right-aligns task counts with tabular figures. Dense
+tables still scroll inside their panels. A tokenized `pts-shell-ready` animation inside the existing 900px query
+keeps only the unmarked `html:not(.js)` fallback out of the first paint until `app.js` can apply the final drawer
+geometry; with scripting off the stacked fallback appears after the same short wait, and reduced motion removes
+the wait. `formatDue` now returns malformed or out-of-range-month input unchanged, with a regression test. README
+and Architecture describe the changed CSS and formatter contract. No route, permission, form, id, class,
+`data-*`, query parameter, backend, script, wording or behavior changed.
+
+**Verified.** The ten focused design/render suites passed **244 tests / 10 suites / 0 failures / 0 errors / 0
+skipped** after the final CSS change; the full suite passed **836 tests / 59 suites / 0 failures / 0 errors / 0
+skipped**, `BUILD SUCCESSFUL in 6m 44s`. The final 150-case after-audit produced 150 screenshots and 12 contact
+sheets with **0 page-overflow cases, 0 contrast-failure cases, 0 focus failures, 0 reduced-motion failures, 0 raw
+or post-paint layout-shift cases over 0.1, 0 warnings and 6/6 successful drags**. The only six console-error cases
+were the deliberately requested 404 page. Minimum measured text contrast was **4.632:1**; Settings' 375px cases
+measured 4.708:1 light and 4.632:1 dark with no numeric-alignment observations. Assigned Tasks changed from 8px
+overflow to none at 375px in both themes; Lessons changed from 152px to none; Settings changed from 48px to none.
+A targeted no-JavaScript check saw the fallback hidden at 50ms, visible at 400ms, with a static sidebar and no
+overflow. Before/after screenshots, contact sheets and the 150-row measurement CSV live only in
+`../mpts-ui-shots/`. The audit used a script-generated throwaway password, a `%TEMP%` database, demo data,
+`PTS_ADMIN_EMPNO=EMP9000`, port 8090, disabled alerts and SMTP dry-run; the real database was never opened or read.
+
+**Never re-propose:** restoring the Assigned, Lessons or Settings phone overflow; applying the login gradient to
+the authenticated shell; moving the `js` marker into `notifications.js` or adding script lines to fix first paint;
+using a harness assumption as evidence of a production defect; shrinking dense tables instead of scrolling their
+panels; copying shared rules or helpers; changing status, priority, role, department, button or test-pinned wording
+without a decision; adding tokens, a second token table, literal durations, bare `ease`, fonts, inline scripts,
+decorative cards/icons/gradients/badges, or a third width query; or changing routes, permissions, forms, ids,
+classes, `data-*`, query parameters or backend behavior for presentation.

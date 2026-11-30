@@ -129,10 +129,11 @@ src/main/kotlin/mn/murray/pts/
 ### Dashboard rendering
 
 `Dashboard.kt` renders `/app` as the landing page: personal overdue and due-this-week task summaries plus project
-progress links. It reuses the Projects status mapper (`chipClass`), the Assigned-board due formatter (`formatDue`) and
-priority mapper (`prioClass`), the shared `chip`/`prio` labels, `task-title`/`task-meta` text, `board-empty-line` empty
-states and the existing progress bar. Those helpers are `internal` so Calendar, Other Tasks, Team, Assigned Tasks and
-the Dashboard cannot drift into private copies. `app.css` keeps the page-specific rules in one commented **Dashboard**
+progress links. It reuses the Projects status mapper (`chipClass`), the Assigned-board due formatter (`formatDue`, which
+returns malformed or out-of-range-month input unchanged) and priority mapper (`prioClass`), the shared `chip`/`prio`
+labels, `task-title`/`task-meta` text, `board-empty-line` empty states and the existing progress bar. Those helpers are
+`internal` so Calendar, Other Tasks, Team, Assigned Tasks and the Dashboard cannot drift into private copies. `app.css`
+keeps the page-specific rules in one commented **Dashboard**
 section; pointer/focus feedback reads the existing motion and `--focus-ring` tokens, and the universal reduced-motion
 block in `base.css` still applies. Routes, permissions, query parameters, forms, ids, `data-*` attributes and backend
 contracts are unchanged.
@@ -592,6 +593,13 @@ add-a-column box on `flex: 0 0 88%` with `scroll-snap-align: start`. 88% rather 
 next column is the only affordance a swipeable row has. This replaces Stage 119's two-up wrap; both boards keep
 their own gaps, which flex honours exactly as grid did.
 
+Below 900px, Stage 152 also keeps the unmarked `html:not(.js)` fallback shell out of the first paint for one existing
+`--dur-2` interval. `app.js` adds `html.js` at the end of the shell; if a browser paints the stacked fallback first,
+that marker moves the sidebar and `main` into drawer geometry after the reader has already seen them. The short
+tokenized `pts-shell-ready` gate hides only the unmarked shell: once the marker lands the final geometry is visible
+immediately, while a scripting-off reader sees the stacked fallback when the wait ends. The universal reduced-motion
+block removes the wait, and no markup, script ordering or JavaScript behaviour changes.
+
 The project page's field row — the checklist's "KPI row", the reader's naming — takes two fields to a row at
 900px and one below 520px (`flex: 1 1 100%`), and **both copies of it fold**: management's editable `.edit-strip`
 (ten cells, `flex: 1 1 calc(50% - 9px)`, half its 18px column gap) and the read-only `edit-strip detail-strip` every
@@ -605,7 +613,11 @@ pass, and a browser measurement caught it — at 375px management's ten cells ca
 inside them pushed the document 19px past its own width. The read-only copy was never at risk: its values
 ellipsize, where an input has an intrinsic size it will not give up. The 520px block is `app.css`'s second `@media`
 and the last rule in the file: both queries are `max-width`, so the narrower wins by source order at 480px.
-`MotionTest` pins both widths by name rather than a count. The calendar's month grid — `table.calendar-grid`,
+`MotionTest` pins both widths by name rather than a count. Stage 152 adds three containment patterns inside that same
+block: the Assigned Tasks project filter gives the select the remaining width while **Show** keeps its own; Lessons
+learnt wraps complete label/select pairs and its action tail; Settings lets catalogue chips ellipsize, wraps the
+bucket-add caption/row, and right-aligns its task counts with tabular figures. None changes markup or adds a width.
+The calendar's month grid — `table.calendar-grid`,
 which carries no `grid` class — joins Stage 120's scroll rule as `.card-panel:has(table.calendar-grid)`; the floors
 themselves are untouched.
 

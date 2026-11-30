@@ -302,7 +302,11 @@ boards — the five status columns and a project's lane board — become a row t
 time with the next column's sliver showing (**Stage 134**, replacing Stage 119's two-up wrap); and a fixed bar
 of five tabs — *Home, My tasks, To-do, Search, Menu* — sits at the foot of the page, the active one lit, *Menu*
 opening the same drawer the hamburger does. Below 520px the project page's field row takes one field to a
-row instead of two — both copies of it, management's editable strip and the read-only one everybody else gets. Above 900px there is no hamburger and no
+row instead of two — both copies of it, management's editable strip and the read-only one everybody else gets. The
+same narrow block keeps the Assigned Tasks project picker and its **Show** button on one line, wraps the Lessons
+learnt filter pairs and action tail without widening the page, and lets long Settings catalogue names and the
+bucket-add row shrink or wrap inside their existing panels; the Settings task counts stay right-aligned with
+tabular figures at every width (**Stage 152**). Above 900px there is no hamburger and no
 backdrop — both are `display: none`, as is the bottom bar — and the sidebar is the 240px column it has always been, which since
 **Stage 130** is a column you may fold away from its own top-right corner and bring back from a tab at the top of
 the window's left edge — **[Stage 131](STAGE-HISTORY.md#stage-131)** moved it out of the middle of that edge, so the two
@@ -331,7 +335,10 @@ background reads through them — and `app.css` shows one of them according to `
 theme switch already sets. Nothing else about the button moved: same box, same name, same `closeNav()`, and the
 choice needs no re-render because the server was never told which theme you are on. With JavaScript off there is no
 hamburger to press and no drawer to close, so the sidebar stays in the flow above the page — a smaller shell, but a
-usable one.
+usable one. Below 900px, **Stage 152** keeps that unmarked `html:not(.js)` shell out of the first paint for one
+existing `--dur-2` interval: when `app.js` lands, the drawer geometry is already in place before anything is visible;
+with scripting off, the stacked fallback appears when the short tokenized wait ends. The universal reduced-motion
+block removes the wait, so no-JS readers who prefer reduced motion see the fallback immediately.
 
 The same corner button has a second job above 900px (**Stage 130**). On a wide page it sits in the sidebar's own
 top-right corner, and pressing it takes the 240px column out of the row — `display: none`, so the page you were working
