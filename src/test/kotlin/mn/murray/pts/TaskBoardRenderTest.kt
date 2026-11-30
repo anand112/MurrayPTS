@@ -104,6 +104,14 @@ class TaskBoardRenderTest {
         Regex(Regex.escape(needle)).findAll(html).count()
 
     @Test
+    fun `due dates with a month outside the calendar stay unchanged`() {
+        assertEquals("22 Nov 2026", formatDue("2026-11-22"))
+        listOf("2026-00-01", "2026-13-01").forEach { iso ->
+            assertEquals(iso, formatDue(iso), "an invalid month must not be used as a list index")
+        }
+    }
+
+    @Test
     fun `an empty board still shows all five columns`() {
         val html = render { taskKanban(emptyList(), engineer, canManage = false, BACK_PROJECT, project.id) }
         assertEquals(5, occurrences(html, "kcol-head"))

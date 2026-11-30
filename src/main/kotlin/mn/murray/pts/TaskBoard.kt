@@ -2316,6 +2316,7 @@ internal fun formatDue(iso: String): String {
     val p = iso.split("-")
     if (p.size != 3) return iso
     val m = p[1].toIntOrNull() ?: return iso
+    if (m !in 1..12) return iso
     val d = p[2].toIntOrNull() ?: return iso
     return "%02d %s %s".format(d, MONTHS[m - 1], p[0])
 }
