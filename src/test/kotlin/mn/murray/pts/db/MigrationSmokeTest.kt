@@ -60,6 +60,8 @@ class MigrationSmokeTest {
                 "project_buckets",
                 // V8: the monthly ledger the Forecasts sheet reads and writes.
                 "project_forecasts",
+                "part_assemblies", "part_lines", "part_shipments", "part_shipment_qty",
+                "part_orders", "part_order_items", "part_allocations", "part_rejects",
             )
             for (t in expected) {
                 assertTrue(t in tables, "expected table '$t' to exist; got $tables")

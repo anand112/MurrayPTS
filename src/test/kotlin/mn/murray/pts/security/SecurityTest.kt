@@ -22,9 +22,9 @@ import org.junit.jupiter.api.io.TempDir
 import java.io.File
 
 /**
- * The thirteen chips themselves (Stage 110) — the pure part, with no database under it.
+ * The permission catalogue — the pure part, with no database under it.
  *
- * The picture the user attached to Access control is the specification: thirteen named permissions, in that
+ * The picture the user attached to Access control is the specification: named permissions, in that
  * order, with those words. [Permission.key] is what a row, a form and a URL carry, so a rename of the printed
  * label is a one-line change; [Permission.ofAll] is what turns a POST's tick boxes into a set, and the two
  * things it must never do are invent a permission nobody ticked and keep one the app cannot name.
@@ -32,13 +32,14 @@ import java.io.File
 class PermissionTest {
 
     @Test
-    fun `there are thirteen permissions, with the picture's own words and keys`() {
-        assertEquals(13, Permission.entries.size)
+    fun `permissions have stable words and keys`() {
+        assertEquals(15, Permission.entries.size)
         assertEquals(
             listOf(
                 "Create projects", "Edit project details", "Delete projects", "Manage buckets",
                 "Edit any task", "Assign tasks to others", "View teammates' tasks", "View Forecasts tab",
-                "Edit forecast amounts", "Manage employees", "Manage project types",
+                "Edit forecast amounts", "View Part count", "Manage Part count",
+                "Manage employees", "Manage project types",
                 "Manage email settings", "Manage roles & permissions",
             ),
             Permission.entries.map { it.label },
@@ -48,7 +49,8 @@ class PermissionTest {
             listOf(
                 "create_projects", "edit_project_details", "delete_projects", "manage_buckets",
                 "edit_any_task", "assign_tasks", "view_teammates_tasks", "view_forecasts",
-                "edit_forecast_amounts", "manage_employees", "manage_project_types",
+                "edit_forecast_amounts", "view_part_count", "manage_part_count",
+                "manage_employees", "manage_project_types",
                 "manage_email_settings", "manage_roles",
             ),
             Permission.entries.map { it.key },
@@ -146,7 +148,7 @@ class AuthorizationTest {
             "the roles table is not in the order the sheet prints it",
         )
         assertEquals(
-            listOf(13, 13, 9, 1),
+            listOf(15, 15, 11, 1),
             RoleRepository.findAll().map { it.permissions.size },
             "a seeded role no longer holds the chips the picture shows",
         )

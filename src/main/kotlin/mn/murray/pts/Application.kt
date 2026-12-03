@@ -23,15 +23,18 @@ import mn.murray.pts.service.LessonService
 import mn.murray.pts.service.MailResult
 import mn.murray.pts.service.MailSwitch
 import mn.murray.pts.service.NotificationService
+import mn.murray.pts.service.PartCountService
 import mn.murray.pts.service.ProjectDraft
 import mn.murray.pts.service.ProjectService
 import mn.murray.pts.service.ProjectTypeResult
 import mn.murray.pts.service.ProjectTypeService
 import mn.murray.pts.service.RoleService
 import mn.murray.pts.service.TaskService
+import mn.murray.pts.service.TaskDraft
 import mn.murray.pts.service.TodoService
 import mn.murray.pts.service.UserService
 import mn.murray.pts.repository.SessionRepository
+import mn.murray.pts.repository.TypeDefaultBucketRepository
 import mn.murray.pts.security.Authorization
 import mn.murray.pts.web.plugin.SecurityHeaders
 
@@ -54,6 +57,7 @@ import io.ktor.server.response.respond
 import io.ktor.server.response.respondRedirect
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
+import io.ktor.server.routing.Route
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import io.ktor.server.http.content.staticResources
@@ -152,7 +156,7 @@ private val log = LoggerFactory.getLogger("mn.murray.pts.Application")
  * asked for — a project page has no backlog line, and neither has the assigned board since Stage 47 took the
  * backlog onto its own page.
  */
-private fun openingTaskForm(
+internal fun openingTaskForm(
     call: ApplicationCall,
     session: UserSession,
     canManage: Boolean,
@@ -161,6 +165,43 @@ private fun openingTaskForm(
 ): TaskForm? {
     val query = call.request.queryParameters
     val isNew = query["new"] != null
+    val copyId = query["copy"]?.trim()?.toIntOrNull()
+    if (isNew && copyId != null) {
+        val task = TaskService.openableBy(copyId, session.employeeNumber, canManage)
+        if (task != null && !task.archived) {
+            val draft = TaskDraft(
+                title = "${task.title} (copy)",
+                projectName = task.project,
+                assigneeEmpNo = task.assignee,
+                assignee2EmpNo = task.assignee2,
+                started = task.started,
+                due = task.due,
+                priority = task.priority,
+                status = "Not started",
+                projectLane = task.projectBucket.takeUnless { task.isBacklog },
+                columnId = task.bucketId.takeIf { task.isBacklog },
+                board = if (task.isBacklog) BOARD_OTHER else null,
+            )
+            if (task.isBacklog) {
+                val form = backlogFormOf(
+                    canManage, session.employeeNumber, TaskService.bucketRows(), into = task.bucketId,
+                )
+                return form.copy(
+                    values = draft.copy(
+                        assigneeEmpNo = if (canManage) draft.assigneeEmpNo else form.values.assigneeEmpNo,
+                        status = form.values.status,
+                    ),
+                )
+            }
+            if (TaskService.mayAddTasks(task.projectId, session.employeeNumber, canManage)) {
+                return newFormOf(canManage).copy(
+                    values = draft,
+                    lanes = TaskService.lanesOf(task.projectId),
+                    lanesByProject = if (pageProjectId == 0) TaskService.lanesByProjectName() else emptyMap(),
+                )
+            }
+        }
+    }
     // A project page's popup gets that project's lanes (V7) so its Sub-category picker can offer them in the
     // order the board prints them, extras and all. The general board passes none, and the popup then lists the
     // three every project opens with (Stage 75) — the names no board is created without, which is why it can ask
@@ -474,6 +515,424 @@ private fun bootstrapDatabase() {
     AppConfig.warnings().forEach { log.warn("Launch check: {}", it) }
 }
 
+internal fun Route.projectsListRoute() {
+    get("/app/projects") {
+        val session = call.requireSession() ?: return@get
+        // Stage 110: the board is everybody's to read; the opener and its popup are *Create projects*.
+        val canCreate = session.may(Permission.CREATE_PROJECTS)
+        val query = call.request.queryParameters
+        val type = query["type"]?.takeIf { it in PROJECT_TYPES }
+        val filter = ProjectBoardFilter(
+            text = query["q"].orEmpty().trim(),
+            statusSort = BoardSort.of(query["sort_status"]),
+            managerSort = BoardSort.of(query["sort_manager"]),
+            doneOpen = query.getAll("showdone").orEmpty()
+                .filter { it in PROJECT_TYPES }
+                .toSet(),
+        )
+        val copyForm = query["copy"]?.toIntOrNull()
+            ?.takeIf { canCreate }
+            ?.let(ProjectService::byId)
+            ?.let { original ->
+                val suggestions = ProjectService.suggestedCodes()
+                val defaultBuckets = TypeDefaultBucketRepository.of(original.type).map { it.name }.toSet()
+                val draft = ProjectDraft(
+                    type = original.type,
+                    code = suggestions[original.type].orEmpty(),
+                    name = "${original.name} (copy)",
+                    client = original.client,
+                    start = original.start,
+                    end = original.due,
+                    status = ProjectService.DEFAULT_STATUS,
+                    managerName = original.manager,
+                    revenue = java.math.BigDecimal.valueOf(original.revenue)
+                        .stripTrailingZeros()
+                        .toPlainString(),
+                    currency = original.currency.code,
+                    newBuckets = TaskService.lanesOf(original.id)
+                        .map { it.name }
+                        .filterNot { it in defaultBuckets },
+                )
+                ProjectForm(values = draft, suggestions = suggestions)
+            }
+        call.respondHtml {
+            appPage(session, "projects", "Projects", actions = { if (canCreate) newProjectButton() }) {
+                projectsContent(it, type, copyForm, canManage = canCreate, filter = filter)
+            }
+        }
+    }
+}
+
+internal fun Route.partCountRoute() {
+    get("/app/part-count") {
+        val session = call.requireSession() ?: return@get
+        val canView = session.may(Permission.VIEW_PART_COUNT) ||
+            session.may(Permission.MANAGE_PART_COUNT)
+        if (!canView) return@get call.respondRedirect("/app/projects")
+        val query = call.request.queryParameters
+        val tab = PartCountTab.of(query["tab"])
+        val notice = PartCountNotice.of(query["notice"])
+        call.respondPartCount(session, tab, notice, selectedShipmentId = query["shipment"].orEmpty())
+    }
+    post("/app/part-count/shipments/create") {
+        val session = call.requireSession() ?: return@post
+        if (!session.may(Permission.MANAGE_PART_COUNT)) {
+            return@post call.respondRedirect("/app/part-count?tab=shipments")
+        }
+        val form = call.receiveParameters()
+        val label = form["label"].orEmpty()
+        val shipmentDate = form["shipmentDate"].orEmpty()
+        val result = PartCountService.createShipment(session.employeeNumber, label, shipmentDate)
+        if (result.saved) {
+            return@post call.respondPartCount(session, PartCountTab.SHIPMENTS, PartCountNotice.SHIPMENT_CREATED)
+        }
+        call.respondPartCount(
+            session = session,
+            tab = PartCountTab.SHIPMENTS,
+            shipmentDraft = PartCountShipmentDraft(
+                label = label,
+                shipmentDate = shipmentDate,
+                error = result.error ?: "The shipment could not be created.",
+            ),
+        )
+    }
+    post("/app/part-count/shipments/opening-balance") {
+        val session = call.requireSession() ?: return@post
+        if (!session.may(Permission.MANAGE_PART_COUNT)) {
+            return@post call.respondRedirect("/app/part-count?tab=shipments")
+        }
+        val result = PartCountService.createOpeningBalance(session.employeeNumber)
+        call.respondPartCount(
+            session = session,
+            tab = PartCountTab.SHIPMENTS,
+            notice = if (result.saved) PartCountNotice.OPENING_BALANCE_CREATED else null,
+            errorMessage = result.error.takeIf { !result.saved },
+        )
+    }
+    post("/app/part-count/shipments/expected-quantity") {
+        val session = call.requireSession() ?: return@post
+        if (!session.may(Permission.MANAGE_PART_COUNT)) {
+            return@post call.respondRedirect("/app/part-count?tab=shipments")
+        }
+        val form = call.receiveParameters()
+        val shipmentId = form["shipmentId"].orEmpty()
+        val partNo = form["partNo"].orEmpty()
+        val expectedQty = form["expectedQty"].orEmpty()
+        val result = PartCountService.saveExpectedQuantity(
+            session.employeeNumber,
+            shipmentId,
+            partNo,
+            expectedQty,
+        )
+        if (result.saved) {
+            return@post call.respondPartCount(session, PartCountTab.SHIPMENTS, PartCountNotice.SAVED)
+        }
+        call.respondPartCount(
+            session = session,
+            tab = PartCountTab.SHIPMENTS,
+            shipmentDraft = PartCountShipmentDraft(
+                shipmentId = shipmentId,
+                partNo = result.partKey ?: partNo,
+                expectedQty = expectedQty,
+                error = result.error ?: "The expected quantity could not be saved.",
+            ),
+        )
+    }
+    post("/app/part-count/shipments/counted-quantity") {
+        val session = call.requireSession() ?: return@post
+        if (!session.may(Permission.MANAGE_PART_COUNT)) {
+            return@post call.respondRedirect("/app/part-count?tab=count-shipment")
+        }
+        val form = call.receiveParameters()
+        val shipmentId = form["shipmentId"].orEmpty()
+        val partNo = form["partNo"].orEmpty()
+        val countedQty = form["countedQty"].orEmpty()
+        val result = PartCountService.saveCountedQuantity(
+            session.employeeNumber,
+            shipmentId,
+            partNo,
+            countedQty,
+        )
+        if (result.saved) {
+            return@post call.respondPartCount(
+                session,
+                PartCountTab.COUNT_SHIPMENT,
+                PartCountNotice.SAVED,
+                selectedShipmentId = shipmentId,
+            )
+        }
+        call.respondPartCount(
+            session = session,
+            tab = PartCountTab.COUNT_SHIPMENT,
+            shipmentDraft = PartCountShipmentDraft(
+                shipmentId = shipmentId,
+                partNo = result.partKey ?: partNo,
+                countedQty = countedQty,
+                error = result.error ?: "The counted quantity could not be saved.",
+            ),
+            selectedShipmentId = shipmentId,
+        )
+    }
+    post("/app/part-count/shipments/receive") {
+        val session = call.requireSession() ?: return@post
+        if (!session.may(Permission.MANAGE_PART_COUNT)) {
+            return@post call.respondRedirect("/app/part-count?tab=shipments")
+        }
+        val shipmentId = call.receiveParameters()["shipmentId"].orEmpty()
+        val result = PartCountService.markShipmentReceived(session.employeeNumber, shipmentId)
+        call.respondPartCount(
+            session = session,
+            tab = PartCountTab.COUNT_SHIPMENT,
+            notice = if (result.saved) PartCountNotice.RECEIVED else null,
+            errorMessage = result.error.takeIf { !result.saved },
+            selectedShipmentId = shipmentId,
+        )
+    }
+    post("/app/part-count/orders/create") {
+        val session = call.requireSession() ?: return@post
+        if (!session.may(Permission.MANAGE_PART_COUNT)) {
+            return@post call.respondRedirect("/app/part-count?tab=orders")
+        }
+        val form = call.receiveParameters()
+        val projectId = form["projectId"].orEmpty()
+        val label = form["label"].orEmpty()
+        val orderDate = form["orderDate"].orEmpty()
+        val result = PartCountService.createOrder(session.employeeNumber, projectId, label, orderDate)
+        if (result.saved) {
+            return@post call.respondPartCount(session, PartCountTab.ORDERS, PartCountNotice.SAVED)
+        }
+        call.respondPartCount(
+            session = session,
+            tab = PartCountTab.ORDERS,
+            orderDraft = PartCountOrderDraft(
+                projectId = projectId,
+                label = label,
+                orderDate = orderDate,
+                error = result.error ?: "The order could not be created.",
+            ),
+        )
+    }
+    post("/app/part-count/orders/item/create") {
+        val session = call.requireSession() ?: return@post
+        if (!session.may(Permission.MANAGE_PART_COUNT)) {
+            return@post call.respondRedirect("/app/part-count?tab=orders")
+        }
+        val form = call.receiveParameters()
+        val orderId = form["orderId"].orEmpty()
+        val assemblyId = form["assemblyId"].orEmpty()
+        val assemblies = form["assemblies"].orEmpty()
+        val result = PartCountService.addOrderItem(session.employeeNumber, orderId, assemblyId, assemblies)
+        if (result.saved) {
+            return@post call.respondPartCount(session, PartCountTab.ORDERS, PartCountNotice.SAVED)
+        }
+        call.respondPartCount(
+            session = session,
+            tab = PartCountTab.ORDERS,
+            orderDraft = PartCountOrderDraft(
+                orderId = orderId,
+                assemblyId = assemblyId,
+                assemblies = assemblies,
+                error = result.error ?: "The assembly could not be added.",
+            ),
+        )
+    }
+    post("/app/part-count/orders/delete") {
+        val session = call.requireSession() ?: return@post
+        if (!session.may(Permission.MANAGE_PART_COUNT)) {
+            return@post call.respondRedirect("/app/part-count?tab=orders")
+        }
+        val orderId = call.receiveParameters()["orderId"].orEmpty()
+        val result = PartCountService.deleteOrder(session.employeeNumber, orderId)
+        call.respondPartCount(
+            session = session,
+            tab = PartCountTab.ORDERS,
+            notice = if (result.saved) PartCountNotice.DELETED else null,
+            errorMessage = result.error.takeIf { !result.saved },
+        )
+    }
+    post("/app/part-count/orders/item/delete") {
+        val session = call.requireSession() ?: return@post
+        if (!session.may(Permission.MANAGE_PART_COUNT)) {
+            return@post call.respondRedirect("/app/part-count?tab=orders")
+        }
+        val orderItemId = call.receiveParameters()["orderItemId"].orEmpty()
+        val result = PartCountService.deleteOrderItem(session.employeeNumber, orderItemId)
+        call.respondPartCount(
+            session = session,
+            tab = PartCountTab.ORDERS,
+            notice = if (result.saved) PartCountNotice.DELETED else null,
+            errorMessage = result.error.takeIf { !result.saved },
+        )
+    }
+    post("/app/part-count/allocations/save") {
+        val session = call.requireSession() ?: return@post
+        if (!session.may(Permission.MANAGE_PART_COUNT)) {
+            return@post call.respondRedirect("/app/part-count?tab=orders")
+        }
+        val form = call.receiveParameters()
+        val shipmentId = form["shipmentId"].orEmpty()
+        val orderItemId = form["orderItemId"].orEmpty()
+        val partNo = form["partNo"].orEmpty()
+        val qty = form["qty"].orEmpty()
+        val result = PartCountService.saveAllocation(session.employeeNumber, shipmentId, orderItemId, partNo, qty)
+        if (result.saved) {
+            return@post call.respondPartCount(session, PartCountTab.ORDERS, PartCountNotice.SAVED)
+        }
+        call.respondPartCount(
+            session = session,
+            tab = PartCountTab.ORDERS,
+            orderDraft = PartCountOrderDraft(
+                orderItemId = orderItemId,
+                shipmentId = shipmentId,
+                partNo = result.partKey ?: partNo,
+                qty = qty,
+                error = result.error ?: "The allocation could not be saved.",
+            ),
+        )
+    }
+    post("/app/part-count/rejects/create") {
+        val session = call.requireSession() ?: return@post
+        if (!session.may(Permission.MANAGE_PART_COUNT)) {
+            return@post call.respondRedirect("/app/part-count?tab=rejects")
+        }
+        val form = call.receiveParameters()
+        val shipmentId = form["shipmentId"].orEmpty()
+        val partNo = form["partNo"].orEmpty()
+        val qty = form["qty"].orEmpty()
+        val reason = form["reason"].orEmpty()
+        val description = form["description"].orEmpty()
+        val rejectDate = form["rejectDate"].orEmpty()
+        val result = PartCountService.createReject(
+            session.employeeNumber,
+            shipmentId,
+            partNo,
+            qty,
+            reason,
+            description,
+            rejectDate,
+        )
+        if (result.saved) {
+            return@post call.respondPartCount(session, PartCountTab.REJECTS, PartCountNotice.REJECT_RECORDED)
+        }
+        call.respondPartCount(
+            session = session,
+            tab = PartCountTab.REJECTS,
+            rejectDraft = PartCountRejectDraft(
+                shipmentId = shipmentId,
+                partNo = result.partKey ?: partNo,
+                qty = qty,
+                reason = reason,
+                description = description,
+                rejectDate = rejectDate,
+                error = result.error ?: "The reject could not be recorded.",
+            ),
+        )
+    }
+    post("/app/part-count/rejects/delete") {
+        val session = call.requireSession() ?: return@post
+        if (!session.may(Permission.MANAGE_PART_COUNT)) {
+            return@post call.respondRedirect("/app/part-count?tab=rejects")
+        }
+        val rejectId = call.receiveParameters()["rejectId"].orEmpty()
+        val result = PartCountService.deleteReject(session.employeeNumber, rejectId)
+        call.respondPartCount(
+            session = session,
+            tab = PartCountTab.REJECTS,
+            notice = if (result.saved) PartCountNotice.REJECT_UNDONE else null,
+            errorMessage = result.error.takeIf { !result.saved },
+        )
+    }
+    post("/app/part-count/assemblies/save") {
+        val session = call.requireSession() ?: return@post
+        if (!session.may(Permission.MANAGE_PART_COUNT)) {
+            return@post call.respondRedirect("/app/part-count?tab=assemblies")
+        }
+        val form = call.receiveParameters()
+        val id = form["assemblyId"].orEmpty()
+        val name = form["name"].orEmpty()
+        val result = PartCountService.saveAssembly(session.employeeNumber, id, name)
+        if (result.saved) {
+            return@post call.respondPartCount(session, PartCountTab.ASSEMBLIES, PartCountNotice.SAVED)
+        }
+        call.respondPartCount(
+            session = session,
+            tab = PartCountTab.ASSEMBLIES,
+            draft = PartCountFormDraft(
+                kind = PartCountDraftKind.ASSEMBLY,
+                assemblyId = id,
+                name = name,
+                error = result.error ?: "The assembly could not be saved.",
+            ),
+        )
+    }
+    post("/app/part-count/assemblies/line/save") {
+        val session = call.requireSession() ?: return@post
+        if (!session.may(Permission.MANAGE_PART_COUNT)) {
+            return@post call.respondRedirect("/app/part-count?tab=assemblies")
+        }
+        val form = call.receiveParameters()
+        val assemblyId = form["assemblyId"].orEmpty()
+        val oldPartKey = form["oldPartKey"].orEmpty()
+        val partNo = form["partNo"].orEmpty()
+        val qtyPerAssembly = form["qtyPerAssembly"].orEmpty()
+        val note = form["note"].orEmpty()
+        val result = PartCountService.savePartLine(
+            employeeNumber = session.employeeNumber,
+            assemblyId = assemblyId,
+            oldPartKey = oldPartKey,
+            rawPartNo = partNo,
+            rawQtyPerAssembly = qtyPerAssembly,
+            rawNote = note,
+        )
+        if (result.saved) {
+            return@post call.respondPartCount(session, PartCountTab.ASSEMBLIES, PartCountNotice.SAVED)
+        }
+        call.respondPartCount(
+            session = session,
+            tab = PartCountTab.ASSEMBLIES,
+            draft = PartCountFormDraft(
+                kind = PartCountDraftKind.PART_LINE,
+                assemblyId = assemblyId,
+                partKey = oldPartKey,
+                partNo = partNo,
+                qtyPerAssembly = qtyPerAssembly,
+                note = note,
+                error = result.error ?: "The part line could not be saved.",
+            ),
+        )
+    }
+    post("/app/part-count/assemblies/line/delete") {
+        val session = call.requireSession() ?: return@post
+        if (!session.may(Permission.MANAGE_PART_COUNT)) {
+            return@post call.respondRedirect("/app/part-count?tab=assemblies")
+        }
+        val form = call.receiveParameters()
+        val assemblyId = form["assemblyId"].orEmpty()
+        val partKey = form["partKey"].orEmpty()
+        val result = PartCountService.deletePartLine(session.employeeNumber, assemblyId, partKey)
+        call.respondPartCount(
+            session = session,
+            tab = PartCountTab.ASSEMBLIES,
+            notice = if (result.saved) PartCountNotice.DELETED else null,
+            errorMessage = result.error.takeIf { !result.saved },
+        )
+    }
+    post("/app/part-count/assemblies/delete") {
+        val session = call.requireSession() ?: return@post
+        if (!session.may(Permission.MANAGE_PART_COUNT)) {
+            return@post call.respondRedirect("/app/part-count?tab=assemblies")
+        }
+        val id = call.receiveParameters()["assemblyId"].orEmpty()
+        val result = PartCountService.deleteAssembly(session.employeeNumber, id)
+        call.respondPartCount(
+            session = session,
+            tab = PartCountTab.ASSEMBLIES,
+            notice = if (result.saved) PartCountNotice.DELETED else null,
+            errorMessage = result.error.takeIf { !result.saved },
+        )
+    }
+}
+
 fun main() {
     bootstrapDatabase()
     val port = AppConfig.port
@@ -542,31 +1001,8 @@ fun main() {
                 }
             }
 
-            get("/app/projects") {
-                val session = call.requireSession() ?: return@get
-                // Stage 110: the board is everybody's to read; the opener and its popup are *Create projects*.
-                val canCreate = session.may(Permission.CREATE_PROJECTS)
-                val query = call.request.queryParameters
-                val type = query["type"]?.takeIf { it in PROJECT_TYPES }
-                // The search bar and the two sort pickers are a GET form onto this same route, so the
-                // board is a function of the URL: a filtered, sorted view can be reloaded, bookmarked
-                // and handed to someone as a link. Anything the reader types that is not a known sort
-                // value is treated as "not chosen" by BoardSort.of rather than guessed at.
-                val filter = ProjectBoardFilter(
-                    text = query["q"].orEmpty().trim(),
-                    statusSort = BoardSort.of(query["sort_status"]),
-                    managerSort = BoardSort.of(query["sort_manager"]),
-                    doneOpen = query.getAll("showdone").orEmpty()
-                        .filter { it in PROJECT_TYPES }
-                        .toSet(),
-                )
-                call.respondHtml {
-                    appPage(session, "projects", "Projects",
-                        actions = { if (canCreate) newProjectButton() }) {
-                        projectsContent(it, type, canManage = canCreate, filter = filter)
-                    }
-                }
-            }
+            projectsListRoute()
+            partCountRoute()
             get("/app/projects/{id}") {
                 val session = call.requireSession() ?: return@get
                 val project = call.parameters["id"]?.toIntOrNull()?.let { id -> DemoData.projects.firstOrNull { it.id == id } }
@@ -2621,6 +3057,54 @@ private suspend fun ApplicationCall.respondForecasts(
             filter = filter,
             canManage = session.may(Permission.EDIT_FORECAST_AMOUNTS),
             refused = refused,
+        )
+    }
+}
+
+private suspend fun ApplicationCall.respondPartCount(
+    session: UserSession,
+    tab: PartCountTab,
+    notice: PartCountNotice? = null,
+    draft: PartCountFormDraft? = null,
+    orderDraft: PartCountOrderDraft? = null,
+    rejectDraft: PartCountRejectDraft? = null,
+    shipmentDraft: PartCountShipmentDraft? = null,
+    selectedShipmentId: String = "",
+    errorMessage: String? = null,
+) = respondHtml {
+    appPage(session, "part-count", "Part count") {
+        partCountContent(
+            tab = tab,
+            canManage = session.may(Permission.MANAGE_PART_COUNT),
+            notice = notice,
+            assemblies = if (tab == PartCountTab.ASSEMBLIES || tab == PartCountTab.ORDERS) {
+                PartCountService.assemblies()
+            } else {
+                emptyList()
+            },
+            orders = if (tab == PartCountTab.ORDERS) PartCountService.orders() else emptyList(),
+            projects = if (tab == PartCountTab.ORDERS) ProjectService.all() else emptyList(),
+            allocations = if (tab == PartCountTab.ORDERS) PartCountService.allocations() else emptyList(),
+            calculation = if (tab == PartCountTab.ORDERS || tab == PartCountTab.SURPLUS) {
+                PartCountService.calculation()
+            } else {
+                null
+            },
+            rejects = if (tab == PartCountTab.REJECTS) PartCountService.rejects() else emptyList(),
+            orderDraft = orderDraft,
+            rejectDraft = rejectDraft,
+            shipments = if (
+                tab == PartCountTab.SHIPMENTS || tab == PartCountTab.COUNT_SHIPMENT ||
+                tab == PartCountTab.ORDERS || tab == PartCountTab.REJECTS
+            ) {
+                PartCountService.shipments()
+            } else {
+                emptyList()
+            },
+            draft = draft,
+            shipmentDraft = shipmentDraft,
+            selectedShipmentId = selectedShipmentId,
+            errorMessage = errorMessage,
         )
     }
 }

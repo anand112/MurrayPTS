@@ -54,6 +54,7 @@ private fun iconFilled(path: String, classes: String = ""): String {
 
 val ICONS = mapOf(
     "folder" to icon("""<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>"""),
+    "box" to icon("""<path d="M12 3 3.5 7v10L12 21l8.5-4V7z"/><path d="M3.5 7 12 11l8.5-4M12 11v10"/>"""),
     "check" to icon("""<rect x="4" y="4" width="16" height="16" rx="2"/><path d="m9 12 2.5 2.5L16 10"/>"""),
     "users" to icon("""<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 14.4c2.3.2 4.2 1.7 4.9 4.6"/>"""),
     "message" to icon("""<path d="M4 5h16v10H9l-5 4z"/>"""),
@@ -102,6 +103,7 @@ fun navItems(employeeNumber: String): List<NavItem> = listOf(
     NavItem("assigned-tasks", "/app/assigned-tasks", "Assigned tasks", ICONS["check"]!!, visibleTaskCount(employeeNumber)),
     NavItem("calendar", "/app/calendar", "Calendar", ICONS["calendar"]!!, null),
     NavItem("team", "/app/team", "Team", ICONS["users"]!!, DemoData.team.size),
+    NavItem("part-count", "/app/part-count", "Part count", ICONS["box"]!!, null),
     // The money sheet has one line per project per month, so the number beside it is the number of
     // projects on the sheet — the legacy hour-planning rows the pill used to count are still in the
     // `forecasts` table for the importer's sake, but the page does not read them (V8).
@@ -132,6 +134,7 @@ fun navItems(employeeNumber: String): List<NavItem> = listOf(
  */
 val NAV_PERMISSIONS: Map<String, Set<Permission>> = mapOf(
     "forecasts" to setOf(Permission.VIEW_FORECASTS),
+    "part-count" to setOf(Permission.VIEW_PART_COUNT, Permission.MANAGE_PART_COUNT),
     "other-tasks" to setOf(Permission.EDIT_ANY_TASK, Permission.MANAGE_BUCKETS),
     "access-control" to setOf(Permission.MANAGE_EMPLOYEES, Permission.MANAGE_ROLES),
 )

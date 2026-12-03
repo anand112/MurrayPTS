@@ -654,6 +654,20 @@ private fun DIV.otherCard(
     // (it used to be called `s-other`, which read as a sixth stage and quietly overrode the tint's edge colour).
     div("kcard ${statusSlug(task.status)} kcard-overlay") {
         attributes["data-id"] = "${task.id}"
+        if (canManage || mine) attributes["draggable"] = "true"
+        if (canManage || mine) {
+            form(action = "/app/other-tasks", method = FormMethod.get, classes = "kdup-form") {
+                attributes["data-live-target"] = "#taskModal"
+                input(type = InputType.hidden, name = "new") { value = "1" }
+                input(type = InputType.hidden, name = "copy") { value = "${task.id}" }
+                if (showBucketId > 0) input(type = InputType.hidden, name = "show") { value = "$showBucketId" }
+                button(type = ButtonType.submit, classes = "kdup-btn") {
+                    attributes["title"] = "Duplicate task"
+                    attributes["aria-label"] = "Duplicate task"
+                    +"⧉"
+                }
+            }
+        }
         // Draggable for exactly the reader whose status change `/app/tasks/status` accepts — management (any card)
         // or the card's own assignee (Stage 58). This is [mn.murray.pts.service.TaskService.updateStatus]'s rule
         // read as presentation, and the very flag the assigned and project status boards put on their cards, so a
@@ -665,7 +679,6 @@ private fun DIV.otherCard(
         // refreshes this bucket's board; a failed request reloads the authoritative page. The card comes back filed
         // in the column it landed in **under the same bucket heading** — a status move never changes the bucket,
         // which is the popup's Column picker's answer (Stage 49).
-        if (canManage || mine) attributes["draggable"] = "true"
         div("ktitle") { +task.title }
         // The card's live region, the same id and the same contents an assigned card swaps when a step in its
         // popup is ticked (see [cardBodyRegion]). A backlog card has the same plan and the same number, so the

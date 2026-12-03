@@ -435,3 +435,84 @@ object AppSettings : Table("app_settings") {
     val value = text("value")
     override val primaryKey = PrimaryKey(key)
 }
+
+object PartAssemblies : Table("part_assemblies") {
+    val id = text("id")
+    val name = text("name").uniqueIndex()
+    val createdAt = text("created_at")
+    override val primaryKey = PrimaryKey(id)
+}
+
+object PartLines : Table("part_lines") {
+    val assemblyId = text("assembly_id")
+        .references(PartAssemblies.id, onDelete = ReferenceOption.CASCADE)
+    val partKey = text("part_key")
+    val partNo = text("part_no")
+    val qtyPerAssembly = integer("qty_per_assembly")
+    val note = text("note").default("")
+    val sortOrder = integer("sort_order").default(0)
+    override val primaryKey = PrimaryKey(assemblyId, partKey)
+}
+
+object PartShipments : Table("part_shipments") {
+    val id = text("id")
+    val label = text("label")
+    val shipmentDate = text("shipment_date")
+    val status = text("status").default("Expected")
+    val isOpeningBalance = bool("is_opening_balance").default(false)
+    val createdAt = text("created_at")
+    override val primaryKey = PrimaryKey(id)
+}
+
+object PartShipmentQty : Table("part_shipment_qty") {
+    val shipmentId = text("shipment_id")
+        .references(PartShipments.id, onDelete = ReferenceOption.CASCADE)
+    val partKey = text("part_key")
+    val expectedQty = integer("expected_qty").default(0)
+    val countedQty = integer("counted_qty").default(0)
+    override val primaryKey = PrimaryKey(shipmentId, partKey)
+}
+
+object PartOrders : Table("part_orders") {
+    val id = text("id")
+    val projectId = integer("project_id")
+        .references(Projects.id, onDelete = ReferenceOption.SET_NULL).nullable()
+    val label = text("label")
+    val orderDate = text("order_date")
+    val createdAt = text("created_at")
+    override val primaryKey = PrimaryKey(id)
+}
+
+object PartOrderItems : Table("part_order_items") {
+    val id = text("id")
+    val orderId = text("order_id")
+        .references(PartOrders.id, onDelete = ReferenceOption.CASCADE)
+    val assemblyId = text("assembly_id")
+        .references(PartAssemblies.id, onDelete = ReferenceOption.RESTRICT)
+    val assemblies = integer("assemblies")
+    override val primaryKey = PrimaryKey(id)
+}
+
+object PartAllocations : Table("part_allocations") {
+    val shipmentId = text("shipment_id")
+        .references(PartShipments.id, onDelete = ReferenceOption.CASCADE)
+    val orderItemId = text("order_item_id")
+        .references(PartOrderItems.id, onDelete = ReferenceOption.CASCADE)
+    val partKey = text("part_key")
+    val qty = integer("qty")
+    override val primaryKey = PrimaryKey(shipmentId, orderItemId, partKey)
+}
+
+object PartRejects : Table("part_rejects") {
+    val id = text("id")
+    val partKey = text("part_key")
+    val partNo = text("part_no")
+    val description = text("description").default("")
+    val shipmentId = text("shipment_id")
+        .references(PartShipments.id, onDelete = ReferenceOption.RESTRICT)
+    val qty = integer("qty")
+    val reason = text("reason")
+    val rejectDate = text("reject_date")
+    val createdAt = text("created_at")
+    override val primaryKey = PrimaryKey(id)
+}

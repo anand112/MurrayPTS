@@ -35,15 +35,15 @@ import mn.murray.pts.service.TaskService
 
 /**
  * Server-side state of the create-project modal. A non-null [form] on a freshly rendered
- * page means a POST was rejected: the modal opens with [values] still in the inputs and
- * each message in [errors] printed under its own field.
+ * page means a POST was rejected or a project is being duplicated: the modal opens with
+ * [values] still in the inputs and each message in [errors] printed under its own field.
  */
 data class ProjectForm(
     val values: ProjectDraft = ProjectDraft(),
     val errors: Map<ProjectField, String> = emptyMap(),
     val suggestions: Map<String, String> = emptyMap(),
 ) {
-    val isOpen: Boolean = errors.isNotEmpty()
+    val isOpen: Boolean = errors.isNotEmpty() || values != ProjectDraft()
     fun error(field: ProjectField): String? = errors[field]
 }
 
@@ -229,13 +229,13 @@ fun DIV.projectsContent(
                     if (active.isEmpty()) {
                         if (type !in filter.doneOpen) p("board-empty-line") { +"No active projects." }
                     } else {
-                        projectTable(active, session, measured)
+                        projectTable(active, session, measured, canDuplicate = canManage)
                     }
                     if (completed.isNotEmpty()) {
                         projectDoneToggle(type, completed.size, type in filter.doneOpen, filter, typeFilter)
                         div("kcol-done") {
                             if (type !in filter.doneOpen) attributes["hidden"] = "true"
-                            projectTable(completed, session, measured)
+                            projectTable(completed, session, measured, canDuplicate = canManage)
                         }
                     }
                 }
@@ -965,7 +965,12 @@ private fun DIV.laneManageBody(
  * the number its own row carries, which is the figure this column showed before checklists measured
  * anything. See [mn.murray.pts.service.TaskService.displayedProgress].
  */
-fun DIV.projectTable(shown: List<Project>, session: UserSession, measured: Map<String, Int>) {
+fun DIV.projectTable(
+    shown: List<Project>,
+    session: UserSession,
+    measured: Map<String, Int>,
+    canDuplicate: Boolean = false,
+) {
     table("grid projects-table") {
         // The widths live here rather than on the cells, because `table-layout: fixed` reads the first
         // row it finds and one colgroup per table is the only way to give every category panel the
@@ -1029,6 +1034,13 @@ fun DIV.projectTable(shown: List<Project>, session: UserSession, measured: Map<S
                                 // the active element by id, and this button survives its own write.
                                 id = "sheet-pin-${project.id}"
                                 +(if (pinned) "★ Pinned" else "☆ Pin")
+                            }
+                        }
+                        if (canDuplicate) {
+                            a(href = "/app/projects?copy=${project.id}", classes = "pin-btn dup-btn") {
+                                attributes["title"] = "Duplicate project"
+                                attributes["aria-label"] = "Duplicate project"
+                                +"⧉"
                             }
                         }
                     }

@@ -1,5 +1,13 @@
 package mn.murray.pts
 
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.routing.routing
+import io.ktor.server.testing.testApplication
+import mn.murray.pts.config.AppConfig
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
 import mn.murray.pts.db.Migrations
@@ -15,8 +23,11 @@ import mn.murray.pts.domain.TYPE_PREFIX
 import mn.murray.pts.repository.ChecklistRepository
 import mn.murray.pts.repository.ProjectBucketRepository
 import mn.murray.pts.repository.ProjectRepository
+import mn.murray.pts.repository.RoleRepository
+import mn.murray.pts.repository.SessionRepository
 import mn.murray.pts.repository.TaskRepository
 import mn.murray.pts.repository.TeamRepository
+import mn.murray.pts.repository.UserRepository
 import mn.murray.pts.repository.TypeDefaultBucketRepository
 import mn.murray.pts.service.ProjectDraft
 import mn.murray.pts.service.ProjectField
@@ -41,11 +52,8 @@ import kotlinx.html.stream.createHTML
 /**
  * Which parts of the Projects pages a Viewer is shown.
  *
- * `POST /app/projects` and `POST /app/projects/{id}/manager` check the role at the route, and a
- * route test would need a live server, so what this suite pins is the other half of the same
- * promise: the markup a non-manager is served simply cannot post to those endpoints. The create
- * popup and the set-manager form are the only writers of those two actions, so rendering them
- * away is what makes "management only" visible before it is enforced.
+ * The POST routes check the role again before writing; these tests pin the markup a non-manager
+ * is served and exercise the Projects GET route through Ktor's test host.
  */
 class ProjectsPageRenderTest {
 
@@ -68,6 +76,16 @@ class ProjectsPageRenderTest {
         TeamRepository.upsert(Member("EMP0001", "Munkhtselseg", "Operations", "Project Manager"))
         TeamRepository.upsert(Member("EMP0002", "Bat-Erdene", "Workshop", "Engineer"))
         TeamRepository.upsert(Member("EMP0003", "Naran", "Workshop", "Surveyor"))
+        UserRepository.insert(
+            employeeNumber = "EMP0001", name = "Munkhtselseg", passwordHash = "x", access = "Admin",
+            email = "", positionId = null, isSuperAdmin = false, mustChangePassword = false,
+            roleId = RoleRepository.findByName("Owner")!!.id,
+        )
+        UserRepository.insert(
+            employeeNumber = "EMP0002", name = "Bat-Erdene", passwordHash = "x", access = "Viewer",
+            email = "", positionId = null, isSuperAdmin = false, mustChangePassword = false,
+            roleId = RoleRepository.findByName("Employee")!!.id,
+        )
         val id = ProjectRepository.insert(
             code = "S-01", name = "Haul road widening", status = "In progress", progress = 40,
             managerEmpNo = "EMP0001", due = "2027-03-30", type = "Site projects",
@@ -86,6 +104,9 @@ class ProjectsPageRenderTest {
 
     private fun occurrences(html: String, needle: String): Int =
         Regex(Regex.escape(needle)).findAll(html).count()
+
+    private fun sessionCookie(employeeNumber: String): String =
+        "${AppConfig.sessionCookieName}=${SessionRepository.create(employeeNumber, ttlHours = 12)}"
 
     @Test
     fun `the create popup asks nothing about the project's lanes`() {
@@ -271,6 +292,98 @@ class ProjectsPageRenderTest {
         // The manager picker follows the Team page's shape rather than a flat list.
         assertTrue(html.contains("label=\"Workshop\""), "the roster is not grouped by department")
         assertEquals(2, occurrences(html, "<optgroup"), "expected Operations and Workshop groups")
+    }
+
+    @Test
+    fun `the projects list offers one duplicate link per row only to project creators`() = testApplication {
+        ProjectRepository.insert(
+            code = "${TYPE_PREFIX[PROJECT_TYPES.first()]}-01",
+            name = "Another project",
+            status = "Not started",
+            progress = 0,
+            managerEmpNo = null,
+            due = "2027-04-30",
+            type = PROJECT_TYPES.first(),
+        )
+        application { routing { projectsListRoute() } }
+
+        val projects = ProjectService.all()
+        val creator = client.get("/app/projects") {
+            header(HttpHeaders.Cookie, sessionCookie("EMP0001"))
+        }
+        val viewer = client.get("/app/projects") {
+            header(HttpHeaders.Cookie, sessionCookie("EMP0002"))
+        }
+        assertEquals(HttpStatusCode.OK, creator.status)
+        assertEquals(HttpStatusCode.OK, viewer.status)
+        val creatorHtml = creator.bodyAsText()
+        val viewerHtml = viewer.bodyAsText()
+        val duplicateHref = "href=\"/app/projects?copy="
+        assertEquals(projects.size, occurrences(creatorHtml, duplicateHref), "not every project row has a duplicate link")
+        projects.forEach { project ->
+            assertTrue(creatorHtml.contains("$duplicateHref${project.id}\""), "missing duplicate link for ${project.id}")
+        }
+        assertEquals(0, occurrences(viewerHtml, duplicateHref), "a Viewer was offered duplicate links")
+    }
+
+    @Test
+    fun `copy query opens a prefilled create popup without saving a project`() = testApplication {
+        val sourceId = ProjectRepository.insert(
+            code = "S-02",
+            name = "Copy source",
+            status = "Completed",
+            progress = 100,
+            managerEmpNo = "EMP0001",
+            due = "2027-04-15",
+            type = "Site projects",
+            client = "Murray",
+            start = "2026-10-12",
+            revenue = 1250000.0,
+            currency = Currency.USD,
+        )
+        seedOpeningThree(sourceId)
+        TypeDefaultBucketRepository.insert("Site projects", "Category preset lane")
+        ProjectBucketRepository.insert(sourceId, "Category preset lane")
+        ProjectBucketRepository.insert(sourceId, "Project-only lane")
+        val projectCount = ProjectService.all().size
+        application { routing { projectsListRoute() } }
+
+        val response = client.get("/app/projects?copy=$sourceId") {
+            header(HttpHeaders.Cookie, sessionCookie("EMP0001"))
+        }
+        assertEquals(HttpStatusCode.OK, response.status)
+        val html = response.bodyAsText()
+        val modal = divElement(html, "id=\"projectModal\"")
+        assertTrue(modal.contains("style=\"display:block\""), "copy query left the create popup closed")
+        assertTrue(modal.contains("value=\"Copy source (copy)\""), "the name was not copied")
+        assertTrue(modal.contains("value=\"S-03\""), "the next free project number was not selected")
+        assertTrue(modal.contains("value=\"Murray\""), "the client was not copied")
+        assertTrue(modal.contains("value=\"2026-10-12\""), "the start date was not copied")
+        assertTrue(modal.contains("value=\"2027-04-15\""), "the end date was not copied")
+        assertTrue(modal.contains("value=\"1250000\""), "revenue was not copied as plain number text")
+        assertTrue(Regex("value=\"USD\"[^>]*selected").containsMatchIn(modal), "currency was not copied")
+        assertTrue(Regex("value=\"Munkhtselseg\"[^>]*selected").containsMatchIn(modal), "manager was not copied")
+        assertTrue(Regex("value=\"Not started\"[^>]*selected").containsMatchIn(modal), "status was not reset")
+        assertTrue(
+            modal.contains("name=\"new_bucket\" value=\"Project-only lane\""),
+            "the project-specific lane was not copied",
+        )
+        assertFalse(
+            modal.contains("name=\"new_bucket\" value=\"Category preset lane\""),
+            "a category-default lane was copied as an additional bucket",
+        )
+        assertEquals(projectCount, ProjectService.all().size, "opening a duplicate saved a project")
+    }
+
+    @Test
+    fun `unknown copy id leaves the create popup closed`() = testApplication {
+        application { routing { projectsListRoute() } }
+        val response = client.get("/app/projects?copy=999999") {
+            header(HttpHeaders.Cookie, sessionCookie("EMP0001"))
+        }
+        assertEquals(HttpStatusCode.OK, response.status)
+        val modal = divElement(response.bodyAsText(), "id=\"projectModal\"")
+        assertFalse(modal.contains("style=\"display:block\""), "an unknown project opened the create popup")
     }
 
     @Test

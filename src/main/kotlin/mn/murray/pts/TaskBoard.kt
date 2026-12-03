@@ -723,7 +723,9 @@ private fun DIV.statusKanban(
                 if (inCol.isEmpty()) {
                     p("kcol-empty") { +"Nothing here." }
                 }
-                inCol.forEach { taskCard(it, session, canManage, laneBoard = false) }
+                inCol.forEach {
+                    taskCard(it, session, canManage, laneBoard = false, back = back, projectId = projectId)
+                }
             }
         }
     }
@@ -815,7 +817,12 @@ private fun DIV.laneKanban(
                     if (mayWriteLanes) laneMenuForm(projectId, lane.id)
                 }
                 inCol.filter { it.status != STATUS_COMPLETED }
-                    .forEach { taskCard(it, session, canManage, laneBoard = true, mayDrag = canMoveCards) }
+                    .forEach {
+                        taskCard(
+                            it, session, canManage, laneBoard = true, back = back, projectId = projectId,
+                            mayDrag = canMoveCards,
+                        )
+                    }
                 // **Stage 80's collapse.** A column's finished cards stay on the column and stop taking the room:
                 // the live ones print first, then a `▸ Completed N` line, then the finished ones inside a block
                 // the page draws `hidden` unless this column is named by `?showdone=`. It is the board's own
@@ -828,7 +835,12 @@ private fun DIV.laneKanban(
                     laneDoneToggle(projectId, lanes, lane.id, finished.size, doneOpen)
                     div("kcol-done") {
                         if (lane.id !in doneOpen) attributes["hidden"] = "true"
-                        finished.forEach { taskCard(it, session, canManage, laneBoard = true, mayDrag = canMoveCards) }
+                        finished.forEach {
+                            taskCard(
+                                it, session, canManage, laneBoard = true, back = back, projectId = projectId,
+                                mayDrag = canMoveCards,
+                            )
+                        }
                     }
                 }
                 p("kcol-empty") { +"Nothing here." }
@@ -850,7 +862,12 @@ private fun DIV.laneKanban(
                 }
                 // The same mover as the lanes' own cards (Stage 49), and this is the column that needs it: a card
                 // here has no lane, so a drag out is the only way the board can file it without a popup.
-                unfiled.forEach { taskCard(it, session, canManage, laneBoard = true, mayDrag = canMoveCards) }
+                unfiled.forEach {
+                    taskCard(
+                        it, session, canManage, laneBoard = true, back = back, projectId = projectId,
+                        mayDrag = canMoveCards,
+                    )
+                }
             }
         }
         // The dashed box that trails the run of columns, for the reader who may add one. It is a column's width
@@ -1038,6 +1055,8 @@ private fun DIV.taskCard(
     session: UserSession,
     canManage: Boolean,
     laneBoard: Boolean,
+    back: String,
+    projectId: Int,
     mayDrag: Boolean? = null,
 ) {
     // Either person on the card is its holder (Stage 122): the two names share the plan, the log, the day and
@@ -1049,6 +1068,7 @@ private fun DIV.taskCard(
     // popup is.
     val canMove = canManage || mine
     val draggable = mayDrag ?: canMove
+    val canDuplicate = if (laneBoard) mayDrag == true else canManage || (task.isBacklog && mine)
     // Every card wears its stage's tint, on every board (**Stage 78**). A status board has done this since the
     // slug went on the node, and its five columns made the cost obvious: a column of five cards all in progress
     // paints the same amber five times. On a lane board that is no longer a repetition of the heading — the
@@ -1065,6 +1085,18 @@ private fun DIV.taskCard(
         attributes["data-task-card"] = "${task.id}"
         attributes["tabindex"] = "0"
         attributes["aria-label"] = "Open ${task.title}"
+        if (canDuplicate) {
+            form(action = taskRedirect(back, projectId), method = FormMethod.get, classes = "kdup-form") {
+                attributes["data-live-target"] = "#taskModal"
+                input(type = InputType.hidden, name = "new") { value = "1" }
+                input(type = InputType.hidden, name = "copy") { value = "${task.id}" }
+                button(type = ButtonType.submit, classes = "kdup-btn") {
+                    attributes["title"] = "Duplicate task"
+                    attributes["aria-label"] = "Duplicate task"
+                    +"⧉"
+                }
+            }
+        }
         // The card's identification chip, on its own top line, on a **status board** only (Stage 78). That page
         // is a run of cards from every project at once, so one fact has to tell the cards apart — since Stage 88
         // that fact is the **project's code** (`S-01`), because the reader's question there is which world this

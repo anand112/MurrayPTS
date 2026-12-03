@@ -2,6 +2,13 @@ package mn.murray.pts
 
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
+import io.ktor.client.request.get
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.response.respondText
+import io.ktor.server.routing.get
+import io.ktor.server.routing.routing
+import io.ktor.server.testing.testApplication
 import io.ktor.http.Parameters
 import mn.murray.pts.db.Migrations
 import mn.murray.pts.domain.Member
@@ -204,6 +211,70 @@ class OtherTasksRenderTest {
 
     private fun selectedOption(html: String, value: String): Boolean =
         Regex("<option[^>]*value=\"${Regex.escape(value)}\"[^>]*selected").containsMatchIn(html)
+
+    @Test
+    fun `backlog duplicate buttons are limited to managers and assigned readers`() {
+        val site = bucket("Site works")
+        card("Grade the haul road", site, assignee = "EMP0002")
+        card("Check the fuel store", site, assignee = "EMP0001")
+
+        val management = page(canManage = true, showBucketId = site)
+        val owner = page(canManage = false, showBucketId = site)
+        assertEquals(2, formTags(management, "kdup-form").size, "management did not get one action per card")
+        assertEquals(1, formTags(owner, "kdup-form").size, "the owner did not get one action for their card")
+        val form = formRegion(management, Regex("<form[^>]*class=\"kdup-form\""))
+        assertTrue(form.contains("action=\"/app/other-tasks\""))
+        assertTrue(form.contains("data-live-target=\"#taskModal\""))
+        assertTrue(form.contains("<input type=\"hidden\" name=\"show\" value=\"$site\">"),
+            "the duplicate action dropped the board's bucket filter")
+    }
+
+    @Test
+    fun `GET copy opens a prefilled backlog popup without saving a card`() = testApplication {
+        val site = bucket("Site works")
+        val sourceId = card("Grade the haul road", site, assignee = "EMP0002", status = "In progress")
+        val taskCount = TaskService.other().size
+        application {
+            routing {
+                get("/app/other-tasks") {
+                    val state = openingTaskForm(call, engineer, canManage = false)
+                    call.respondText(render { otherTasksContent(engineer, canManage = false, state = state) })
+                }
+            }
+        }
+
+        val response = client.get("/app/other-tasks?new=1&copy=$sourceId")
+        assertEquals(HttpStatusCode.OK, response.status)
+        val html = response.bodyAsText()
+        val popup = taskPopup(html)
+        assertTrue(popup.contains("style=\"display:block\""), "copy query left the backlog popup closed")
+        assertTrue(popup.contains("value=\"Grade the haul road (copy)\""), "the title was not copied")
+        assertTrue(selectedOption(popup, "$site"), "the copied card lost its backlog column")
+        assertTrue(selectedOptionIn(popup, "assignee", "EMP0002"),
+            "a non-manager's copied backlog card was not pinned to the viewer")
+        assertTrue(selectedOption(popup, "Not started"), "the copied backlog card did not reset its status")
+        assertEquals(taskCount, TaskService.other().size, "opening a duplicate created a task")
+        assertTrue(TaskRepository.findById(sourceId) != null, "opening a duplicate removed the source task")
+    }
+
+    @Test
+    fun `unknown copy id uses the normal blank popup`() = testApplication {
+        application {
+            routing {
+                get("/app/other-tasks") {
+                    val state = openingTaskForm(call, manager, canManage = true)
+                    call.respondText(render { otherTasksContent(manager, canManage = true, state = state) })
+                }
+            }
+        }
+        val unknownResponse = client.get("/app/other-tasks?new=1&copy=999999")
+        assertEquals(HttpStatusCode.OK, unknownResponse.status)
+        val unknownPopup = taskPopup(unknownResponse.bodyAsText())
+        assertTrue(unknownPopup.contains("style=\"display:block\""),
+            "an unknown id did not use the normal new popup")
+        assertTrue(unknownPopup.contains("value=\"\""), "an unknown id populated the task title")
+        assertFalse(unknownPopup.contains("(copy)"))
+    }
 
     @Test
     fun `each bucket prints its name on top and its cards cut by the five statuses`() {
@@ -691,7 +762,6 @@ class OtherTasksRenderTest {
         val board = page(canManage = false)
         // No opener for a blank card, and the popup that would have answered one is shut.
         assertEquals(0, formTags(board, "kcol-add").size, "a Viewer was offered a line to create a backlog card")
-        assertFalse(board.contains("name=\"new\""), "a Viewer's page still carries the create opener")
         assertTrue(taskPopup(board).isNotEmpty() && !taskPopup(board).contains("display:block"),
             "a Viewer's page arrived with the create popup already up")
         // Their own card, by contrast, still opens in the editor: the edit popup is the one that carries their

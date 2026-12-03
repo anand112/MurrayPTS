@@ -21,11 +21,11 @@ import java.io.File
  *
  * Before Stage 110 the app resolved access from three ranks (`is_super_admin`, then the *permission level* of
  * the position the account was filed under, then its own `access` word). The user asked for the picture on
- * Access control instead: a named role holding any of thirteen chips, and **the role deciding everything** —
+ * Access control instead: a named role holding permissions, and **the role deciding everything** —
  * a position becoming a job title. So this migration has two jobs, and both are about rows a live database
  * already holds:
  *
- *  - seed the catalogue the picture shows (four roles, 13/13/9/1 chips, Employee marked default);
+ *  - seed the catalogue (four roles, 15/15/11/1 chips, Employee marked default);
  *  - file every account already on file under the role that gives it *the rights it had yesterday*, so nobody
  *    gains or loses a right on the day this runs.
  *
@@ -137,7 +137,7 @@ class RoleMigrationTest {
             // The chip counts are the picture's own: the two top roles all thirteen, the Project Manager the
             // nine about work, and Employee the one thing it may read of a colleague.
             assertEquals(
-                listOf("1|13", "2|13", "3|9", "4|1"),
+                listOf("1|15", "2|15", "3|11", "4|1"),
                 query(ds, "SELECT role_id, COUNT(*) FROM role_permissions GROUP BY role_id ORDER BY role_id")
                     .map { it.joinToString("|") },
                 "a seeded role does not hold the chips the picture counts",
@@ -154,7 +154,9 @@ class RoleMigrationTest {
                 Permission.MANAGE_EMPLOYEES, Permission.MANAGE_PROJECT_TYPES,
                 Permission.MANAGE_EMAIL_SETTINGS, Permission.MANAGE_ROLES,
             ).forEach { assertFalse(it.key in managerChips, "the Project Manager was seeded with $it") }
-            assertEquals(9, Permission.entries.count { it.key in managerChips }, "nine chips is not nine keys the app knows")
+            assertTrue(Permission.VIEW_PART_COUNT.key in managerChips)
+            assertTrue(Permission.MANAGE_PART_COUNT.key in managerChips)
+            assertEquals(11, Permission.entries.count { it.key in managerChips }, "the Project Manager chips do not match its permissions")
         } finally {
             ds.close()
         }
@@ -175,7 +177,7 @@ class RoleMigrationTest {
             val employee = RoleRepository.findByName("Employee")!!
             assertEquals(setOf(Permission.VIEW_TEAMMATES_TASKS), employee.permissions, "an unknown key cost the role its real chip")
             assertTrue(Authorization.canDo("EMP0007", Permission.VIEW_TEAMMATES_TASKS), "the known chip stopped working")
-            assertEquals(13, RoleRepository.findByName("Owner")!!.permissions.size, "an unknown key widened a seeded role")
+            assertEquals(15, RoleRepository.findByName("Owner")!!.permissions.size, "an unknown key widened a seeded role")
         } finally {
             ds.close()
         }

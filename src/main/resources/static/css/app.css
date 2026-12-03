@@ -145,7 +145,7 @@ table.projects-table tbody tr { cursor: pointer; }
 table.projects-table tbody tr:hover td,
 table.projects-table tbody tr:focus-within td { background: var(--input-bg); }
 table.projects-table col.c-code { width: 5%; }
-table.projects-table col.c-name { width: 18%; }
+table.projects-table col.c-name { width: 16%; }
 table.projects-table col.c-client { width: 10%; }
 table.projects-table col.c-status { width: 10%; }
 table.projects-table col.c-progress { width: 14%; }
@@ -153,7 +153,7 @@ table.projects-table col.c-manager { width: 9%; }
 table.projects-table col.c-start { width: 9%; }
 table.projects-table col.c-due { width: 9%; }
 table.projects-table col.c-rev { width: 8%; }
-table.projects-table col.c-pin { width: 8%; }
+table.projects-table col.c-pin { width: 10%; }
 table.projects-table th, table.projects-table td { overflow-wrap: anywhere; }
 /* Money is read by comparing amounts, so the figures right-align and the tabular digits in .money
    stack; a date is fixed-width text, so centring it keeps the column quiet under the labels. The
@@ -164,6 +164,9 @@ table.projects-table th.c-rev, table.projects-table td.c-rev { text-align: right
 table.projects-table td.c-start, table.projects-table td.c-due { text-align: center; white-space: nowrap; }
 table.projects-table th.c-start, table.projects-table th.c-due { text-align: center; }
 table.projects-table th.c-pin, table.projects-table td.c-pin { text-align: right; }
+table.projects-table td.c-pin { white-space: nowrap; }
+table.projects-table td.c-pin form { display: inline-flex; }
+table.projects-table td.c-pin .dup-btn { margin-left: var(--sp-1); text-decoration: none; }
 .code { font-family: var(--font-mono); font-size: var(--fs-7); line-height: 1.35; letter-spacing: .02em;
     color: var(--muted); font-weight: 600; }
 /* A project's number is how people name it out loud — "S-01 is blocked" — so it is the one thing on the
@@ -324,7 +327,7 @@ html[data-theme="dark"] .kcol.drag-over { background: color-mix(in srgb, var(--a
 .dot.d-orange { background: #e07000; }
 .dot.d-red { background: #d93025; }
 .dot.d-green { background: #1e8e3e; }
-.kcard { background: var(--card-bg); border-radius: var(--r-md); border-left: 3px solid #8a9199; padding: 10px var(--sp-3); margin-top: 10px; box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
+.kcard { position: relative; background: var(--card-bg); border-radius: var(--r-md); border-left: 3px solid #8a9199; padding: 10px var(--sp-3); margin-top: 10px; box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
 .kcard[draggable="true"] { cursor: grab; }
 .kcard.s-notstarted { border-left-color: #8a9199; }
 .kcard.s-inprogress { border-left-color: #e0a800; background: #fdf6dd; }
@@ -415,6 +418,15 @@ a.tcode:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2p
     -webkit-box-orient: vertical; -webkit-line-clamp: 2;
     font-size: var(--fs-9); font-weight: 600; color: var(--title); line-height: 1.35;
 }
+.kcard:has(.kdup-form) .ktitle, .kcard:has(.kdup-form) .kcard-top { padding-right: var(--sp-6); }
+.kdup-form { position: absolute; top: var(--sp-1); right: var(--sp-1); margin: 0; z-index: 2; }
+.kdup-btn {
+    display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0;
+    border: 1px solid var(--input-border); color: var(--muted); background: transparent;
+    border-radius: var(--r-sm); font-size: var(--fs-7); cursor: pointer; line-height: 1;
+}
+.kdup-btn:hover { color: var(--accent-ink); border-color: var(--accent); background: var(--accent-soft); }
+.kdup-btn:focus-visible { outline: 2px solid var(--focus-ring); }
 .kmeta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; margin-top: 7px; font-size: var(--fs-6); color: var(--muted); }
 .kmeta.kfoot { justify-content: space-between; }
 .prio { --badge-ink: var(--muted); }
@@ -998,6 +1010,55 @@ label.check-row { display: flex; align-items: center; gap: var(--sp-2); margin: 
 .flash { padding: 10px var(--sp-3); border-radius: var(--r-md); font-size: var(--fs-9); line-height: 1.5; margin-bottom: 14px; animation: pts-flash-in var(--dur-2) var(--ease-out); }
 .flash.ok { background: var(--accent-soft); color: var(--accent-ink); border: 1px solid var(--accent); }
 .flash.err { background: var(--danger-soft); color: var(--danger-ink); border: 1px solid var(--danger-border); }
+.pc-add-assembly { display: flex; align-items: end; gap: var(--sp-3); margin-bottom: var(--sp-4); }
+.pc-add-assembly .field { flex: 1; margin-bottom: 0; }
+.pc-opening-balance-form { margin-bottom: var(--sp-4); }
+.pc-summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--sp-3); margin-bottom: var(--sp-4); }
+.pc-summary { display: grid; gap: var(--sp-1); border: 1px solid var(--input-border); border-radius: var(--r-md); padding: var(--sp-3); }
+.pc-summary-label, .pc-summary-detail { color: var(--muted); font-size: var(--fs-8); }
+.pc-summary strong { color: var(--title); font-size: var(--fs-10); }
+.pc-shipment-list { display: grid; gap: var(--sp-3); }
+.pc-shipment { border: 1px solid var(--input-border); border-radius: var(--r-md); padding: var(--sp-4); }
+.pc-shipment-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); margin-bottom: var(--sp-3); }
+.pc-shipment-head h3, .pc-shipment-head p { margin: 0; }
+.pc-shipment-summary { display: flex; justify-content: space-between; gap: var(--sp-3); margin-bottom: var(--sp-2); color: var(--muted); font-size: var(--fs-8); }
+.pc-shipment-head form { margin: 0; }
+.pc-shipment-picker { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-bottom: var(--sp-4); }
+.pc-shipment-option { display: grid; gap: var(--sp-1); border: 1px solid var(--input-border); border-radius: var(--r-sm); padding: var(--sp-2) var(--sp-3); color: var(--title); text-decoration: none; }
+.pc-shipment-option span { color: var(--muted); font-size: var(--fs-8); }
+.pc-shipment-option.active { border-color: var(--accent); background: var(--accent-soft); }
+.pc-shipment-count { border: 1px solid var(--input-border); border-radius: var(--r-md); padding: var(--sp-4); }
+.pc-order-list { display: grid; gap: var(--sp-3); }
+.pc-order { border: 1px solid var(--input-border); border-radius: var(--r-md); padding: var(--sp-4); }
+.pc-order-head, .pc-order-item-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+.pc-order-head { margin-bottom: var(--sp-3); }
+.pc-order-head h3, .pc-order-head p, .pc-order-item-head h4, .pc-order-item-head p { margin: 0; }
+.pc-order-head form, .pc-order-item-head form { margin: 0; }
+.pc-order-item { border-top: 1px solid var(--input-border); padding-top: var(--sp-3); margin-top: var(--sp-3); }
+.pc-build-status { color: var(--accent-ink); font-size: var(--fs-8); font-weight: 600; }
+.pc-order-parts { margin-top: var(--sp-2); }
+.pc-add-order-item { display: flex; align-items: end; gap: var(--sp-3); margin-top: var(--sp-3); }
+.pc-add-order-item .field { flex: 1; margin: 0; }
+.pc-allocation-list { display: grid; gap: var(--sp-1); }
+.pc-allocation-form { display: flex; align-items: center; gap: var(--sp-1); margin: 0; }
+.pc-allocation-form input[type="number"] { width: 7ch; min-width: 6ch; }
+.pc-allocation-form select { min-width: 14ch; }
+.pc-reject-form { display: flex; flex-wrap: wrap; align-items: end; gap: var(--sp-3); margin-bottom: var(--sp-4); }
+.pc-reject-form .field { flex: 1 1 14ch; margin: 0; }
+.pc-available { color: var(--accent-ink); font-weight: 700; }
+.pc-assembly-list { display: grid; gap: var(--sp-3); }
+.pc-assembly { border: 1px solid var(--input-border); border-radius: var(--r-md); padding: var(--sp-4); }
+.pc-assembly-head { display: flex; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-3); }
+.pc-assembly-head h3 { margin: 0; }
+.pc-assembly-name-form { display: flex; flex: 1; }
+.pc-assembly-name-form input { width: 100%; font-size: var(--fs-9); font-weight: 600; }
+.pc-actions { display: flex; align-items: center; gap: var(--sp-1); white-space: nowrap; }
+.pc-delete-form { margin: 0; }
+.pc-table { width: 100%; border-collapse: collapse; }
+.pc-table th, .pc-table td { padding: var(--sp-2); border-bottom: 1px solid var(--input-border); text-align: left; vertical-align: middle; }
+.pc-table th { color: var(--muted); font-size: var(--fs-8); font-weight: 600; }
+.pc-table input[type="text"], .pc-table input[type="number"] { width: 100%; min-width: 8ch; font-size: var(--fs-8); }
+.pc-new-line td { border-bottom: 0; }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: var(--sp-3); margin-bottom: 14px; }
 .form-grid .field { margin-bottom: 0; }
 /* The projects board's search bar and its two sort pickers, in one GET form onto /app/projects.
@@ -1657,9 +1718,9 @@ table.lessons-table { min-width: 1000px; }
    sheet is at its floor. Each pair here trades width with the free-text column beside it, so the
    percentages still add up to the whole. */
 table.projects-table col.c-code { width: 6%; }
-table.projects-table col.c-name { width: 16%; }
+table.projects-table col.c-name { width: 14%; }
 table.projects-table col.c-manager { width: 11%; }
-table.projects-table col.c-pin { width: 7%; }
+table.projects-table col.c-pin { width: 9%; }
 table.team-sheet col.t-department { width: 11%; }
 table.team-sheet col.t-email { width: 17%; }
 table.fc-table col.f-type { width: 4%; }
@@ -1833,7 +1894,7 @@ html.js body.sidebar-rail .nav-item .pill {
    `animationend` before it was allowed to. */
 
 .nav-item, .ghost-btn, .modal-btn, .count-btn, .quick-add, .tasks-toggle, .todo-move,
-.kmove-btn, .kcol-menu-btn, .kcard-open-btn, .notif-btn, .mpop-x, .x-btn, .delete-btn, .kcard,
+.kmove-btn, .kcol-menu-btn, .kcard-open-btn, .kdup-btn, .notif-btn, .mpop-x, .x-btn, .delete-btn, .kcard,
 .close, a.logout, .ll-open, .row-link, .crumb-link, .back-link, .ftab,
 .board-toolbar .board-reset, .fc-num, .kcol-add-btn, .kdone-btn, .lane-add-box-btn, .mtab,
 .team-table tbody tr[data-emp] td, table.projects-table tbody tr td, table.projects-table .pin-btn {

@@ -2,7 +2,14 @@ package mn.murray.pts
 
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
+import io.ktor.client.request.get
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.Parameters
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.response.respondText
+import io.ktor.server.routing.get
+import io.ktor.server.routing.routing
+import io.ktor.server.testing.testApplication
 import mn.murray.pts.db.Migrations
 import mn.murray.pts.domain.DEFAULT_PROJECT_BUCKETS
 import mn.murray.pts.domain.Member
@@ -223,6 +230,82 @@ class TaskBoardRenderTest {
     }
 
     @Test
+    fun `duplicate task buttons follow the board permissions`() {
+        val projectTask = card()
+        val backlogBucket = BucketRepository.insert("Site works")
+        val backlogId = TaskRepository.insert(
+            kind = "OTHER", title = "Collect the survey markers", projectId = null, due = "2026-11-12",
+            priority = "Medium", assigneeEmpNo = "EMP0002", status = "Not started",
+            bucketId = backlogBucket, started = "2026-11-01",
+        )
+        val backlogTask = TaskRepository.findById(backlogId)!!
+        val stranger = UserSession("EMP9999")
+
+        val managerBoard = render {
+            taskKanban(listOf(projectTask, backlogTask), manager, canManage = true, BACK_ASSIGNED)
+        }
+        val ownerBoard = render {
+            taskKanban(listOf(projectTask, backlogTask), engineer, canManage = false, BACK_ASSIGNED)
+        }
+        val strangerBoard = render {
+            taskKanban(listOf(projectTask, backlogTask), stranger, canManage = false, BACK_ASSIGNED)
+        }
+        assertEquals(2, occurrences(managerBoard, "class=\"kdup-btn\""))
+        assertEquals(1, occurrences(ownerBoard, "class=\"kdup-btn\""),
+            "an assigned project task was duplicable by its holder on the status board")
+        assertEquals(0, occurrences(strangerBoard, "class=\"kdup-btn\""))
+
+        val movableLane = laneBoard(tasks = listOf(projectTask), canMoveCards = true)
+        val fixedLane = laneBoard(tasks = listOf(projectTask), canMoveCards = false)
+        assertEquals(1, occurrences(movableLane, "class=\"kdup-btn\""))
+        assertEquals(0, occurrences(fixedLane, "class=\"kdup-btn\""))
+        val duplicateForm = formTags(movableLane, "kdup-form").single()
+        assertTrue(duplicateForm.contains("action=\"/app/projects/${project.id}\""))
+        assertTrue(duplicateForm.contains("data-live-target=\"#taskModal\""))
+    }
+
+    @Test
+    fun `GET copy opens a prefilled task popup and an unknown id stays blank`() = testApplication {
+        val source = card()
+        application {
+            routing {
+                get("/app/projects/${project.id}") {
+                    val state = openingTaskForm(call, manager, canManage = false, pageProjectId = project.id)
+                    call.respondText(render { taskFormModal(state ?: TaskForm(), BACK_PROJECT, project) })
+                }
+                get("/app/assigned-tasks") {
+                    val state = openingTaskForm(call, manager, canManage = true)
+                    call.respondText(render { taskFormModal(state ?: TaskForm(), BACK_ASSIGNED) })
+                }
+            }
+        }
+
+        val projectResponse = client.get("/app/projects/${project.id}?new=1&copy=${source.id}")
+        val assignedResponse = client.get("/app/assigned-tasks?new=1&copy=${source.id}")
+        val unknownResponse = client.get("/app/assigned-tasks?new=1&copy=999999")
+        listOf(projectResponse, assignedResponse, unknownResponse).forEach {
+            assertEquals(HttpStatusCode.OK, it.status)
+        }
+
+        val projectHtml = projectResponse.bodyAsText()
+        assertTrue(projectHtml.contains("id=\"taskModal\"") && projectHtml.contains("style=\"display:block\""))
+        assertTrue(control(projectHtml, "title").contains("value=\"${source.title} (copy)\""))
+        assertTrue(selectedOption(projectHtml, "Not started"), "the copied project task did not reset its status")
+        assertTrue(selectedOption(projectHtml, source.projectBucket), "the copied task lost its project lane")
+
+        val assignedHtml = assignedResponse.bodyAsText()
+        assertTrue(assignedHtml.contains("style=\"display:block\""), "copy on Assigned left the popup closed")
+        assertTrue(control(assignedHtml, "title").contains("value=\"${source.title} (copy)\""))
+        assertTrue(selectedOption(assignedHtml, "Not started"))
+
+        val unknownHtml = unknownResponse.bodyAsText()
+        assertTrue(unknownHtml.contains("style=\"display:block\""), "an unknown id did not use the normal new popup")
+        assertTrue(control(unknownHtml, "title").contains("value=\"\""), "an unknown id populated the title")
+        assertFalse(unknownHtml.contains("${source.title} (copy)"))
+        assertEquals(1, TaskService.assigned().size, "opening a duplicate created a task")
+    }
+
+    @Test
     fun `a card offers no status dropdown anywhere on the board`() {
         val onManagersBoard = render { taskKanban(TaskService.assigned(), manager, canManage = true, BACK_ASSIGNED) }
         val onOwnersBoard = render { taskKanban(TaskService.assigned(), engineer, canManage = false, BACK_ASSIGNED) }
@@ -244,7 +327,7 @@ class TaskBoardRenderTest {
         // task-modal.js fills from whichever card was clicked. It has no button and no label: nothing on
         // it is meant to be seen or clicked.
         assertEquals(1, occurrences(html, "card-edit-opener"))
-        assertEquals(0, occurrences(html, "<button"), "the opener grew a control of its own")
+        assertFalse(formSection(html, "card-edit-opener").contains("<button"), "the opener grew a control of its own")
         // The menu is deleted, not hidden: no element, no old class names, no Edit text, no delete.
         assertFalse(html.contains("taskCardMenu"), "the menu is still on the page")
         assertFalse(html.contains("card-menu"), "the menu's markup came back")
@@ -1974,15 +2057,15 @@ class TaskBoardRenderTest {
                 "${lane.name} does not carry its own id into the popup",
             )
         }
-        // Each line is a create of its own: the same hidden `new=1` key the Assigned page's opener posts, plus the lane.
-        assertEquals(lanes().size, occurrences(html, "<input type=\"hidden\" name=\"new\" value=\"1\">"))
         // It uses the card opener's own mechanism, so it is a form and not a link: the popup the server
         // renders for it swaps into #taskModal over the board the reader is standing on.
-        val adds = formTags(html, "kcol-add")
+        val adds = formSections(html, "kcol-add")
         assertEquals(lanes().size, adds.size)
-        adds.forEach { tag ->
-            assertTrue(tag.contains("/app/projects/${project.id}"), "an add line aims at another page: $tag")
-            assertTrue(tag.contains("data-live-target=\"#taskModal\""), "an add line would reload the page: $tag")
+        adds.forEach { form ->
+            assertTrue(form.contains("<input type=\"hidden\" name=\"new\" value=\"1\">"),
+                "the add line did not ask for a new task")
+            assertTrue(form.contains("action=\"/app/projects/${project.id}\""), "an add line aims at another page")
+            assertTrue(form.contains("data-live-target=\"#taskModal\""), "an add line would reload the page")
         }
     }
 

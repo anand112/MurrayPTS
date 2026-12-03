@@ -216,23 +216,23 @@ class SidebarTaskCountTest {
         // account level, and *Forecasts* joined the gated four. **Stage 123** took Settings back out of the
         // gate: it is every account's page because *Your account* and its change-password form live on it, so
         // a Project Manager and an Employee get the gear even though they hold no settings chip — the panels
-        // inside it stay gated, and they see only their own card. Access control stays gated. The gated items
+        // inside it stay gated, and they see only their own card. Access control and Part count stay gated.
         // must still be in [navItems], because the notification bell maps a stored item's section back to a
         // path through it — dropping them there would send a Viewer's own-card backlog notification to
         // /app/projects instead of the board. So the filter lives at [navItemsFor], the sidebar's render, and
         // not in the list every resolver reads.
         val boards = navItemsFor("EMP0001").map { it.id }
-        setOf("forecasts", "other-tasks", "settings").forEach {
+        setOf("forecasts", "other-tasks", "part-count", "settings").forEach {
             assertTrue(it in boards, "a Project Manager lost the $it link, which is theirs")
         }
         assertFalse("access-control" in boards, "a Project Manager was offered the access-control link with no chip to earn it")
-        assertEquals(10, boards.size, "a Project Manager's sidebar is not its role's links")
+        assertEquals(11, boards.size, "a Project Manager's sidebar is not its role's links")
 
         val people = navItemsFor("EMP0004").map { it.id }
         NAV_PERMISSIONS.keys.forEach {
             assertTrue(it in people, "an Administrator lost the $it link, and its role holds every chip")
         }
-        assertEquals(11, people.size, "an Administrator's sidebar is not the complete list")
+        assertEquals(12, people.size, "an Administrator's sidebar is not the complete list")
 
         val employee = navItemsFor("EMP0002").map { it.id }
         NAV_PERMISSIONS.keys.forEach { assertFalse(it in employee, "an Employee was offered the $it link") }
@@ -240,10 +240,10 @@ class SidebarTaskCountTest {
         // way as the Employee above rather than falling through to somebody's page.
         assertEquals(navItemsFor("EMP0003").map { it.id }, employee, "a role-less account is not the default role")
         // Everything else is everybody's page — Settings included since Stage 123 — and the complete list the
-        // bell resolves through still has all ten.
+        // bell resolves through still has all twelve.
         val shared = setOf("dashboard", "projects", "assigned-tasks", "calendar", "team", "lessons", "todo", "settings")
         shared.forEach { assertTrue(it in employee, "an Employee lost the $it link, which is theirs") }
         assertEquals(8, employee.size, "an Employee's sidebar dropped a link that is everybody's")
-        assertEquals(11, navItems("EMP0002").size, "the resolver's list was trimmed, not the render")
+        assertEquals(12, navItems("EMP0002").size, "the resolver's list was trimmed, not the render")
     }
 }

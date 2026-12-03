@@ -121,6 +121,7 @@ class MotionTest {
         ".kmove-btn" to ".kmove-btn:hover:not(:disabled)",
         ".kcol-menu-btn" to ".kcol-menu-btn:hover",
         ".kcard-open-btn" to ".kcard-open-btn:hover",
+        ".kdup-btn" to ".kdup-btn:hover",
         ".notif-btn" to ".notif-btn:hover",
         ".mpop-x" to ".mpop-x:hover",
         ".x-btn" to ".x-btn:hover",

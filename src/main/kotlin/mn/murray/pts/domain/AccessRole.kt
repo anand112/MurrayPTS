@@ -18,6 +18,8 @@ enum class Permission(val key: String, val label: String) {
     VIEW_TEAMMATES_TASKS("view_teammates_tasks", "View teammates' tasks"),
     VIEW_FORECASTS("view_forecasts", "View Forecasts tab"),
     EDIT_FORECAST_AMOUNTS("edit_forecast_amounts", "Edit forecast amounts"),
+    VIEW_PART_COUNT("view_part_count", "View Part count"),
+    MANAGE_PART_COUNT("manage_part_count", "Manage Part count"),
     MANAGE_EMPLOYEES("manage_employees", "Manage employees"),
     MANAGE_PROJECT_TYPES("manage_project_types", "Manage project types"),
     MANAGE_EMAIL_SETTINGS("manage_email_settings", "Manage email settings"),
@@ -75,6 +77,8 @@ object AccessRoles {
         Permission.VIEW_TEAMMATES_TASKS,
         Permission.VIEW_FORECASTS,
         Permission.EDIT_FORECAST_AMOUNTS,
+        Permission.VIEW_PART_COUNT,
+        Permission.MANAGE_PART_COUNT,
     )
 
     /** The default role is the reader's own work and their colleagues' cards: nothing that writes. */

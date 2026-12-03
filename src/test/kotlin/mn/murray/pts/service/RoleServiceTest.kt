@@ -128,7 +128,7 @@ class RoleServiceTest {
 
         assertEquals(before + "Planner", catalogueNames(), "a refused save added, removed or renamed a row")
         assertEquals(
-            13,
+            15,
             RoleService.byId(role(AccessRoles.OWNER).id)?.permissions?.size,
             "the seeded rows were rewritten while their own popup was refused",
         )

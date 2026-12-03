@@ -30,9 +30,9 @@ import java.io.File
  * The Roles & permissions table and its popup (Stage 110), read as markup.
  *
  * The screenshot is the specification: a **Roles & permissions** panel whose rows read ROLE / PERMISSIONS /
- * EMPLOYEES with one **Edit** each, **+ New role** at the panel's right edge, and a popup of thirteen named
- * tick boxes. So these tests measure the picture's own words and counts against a migrated database holding the
- * seeded catalogue — 13/13/9/1 chips, the catalogue in its order in every picker, and an EMPLOYEES column that
+ * EMPLOYEES with one **Edit** each, **+ New role** at the panel's right edge, and a popup listing every
+ * permission. So these tests measure the picture's own words and counts against a migrated database holding the
+ * seeded catalogue — 15/15/11/1 chips, the catalogue in its order in every picker, and an EMPLOYEES column that
  * adds up to the accounts on the file.
  *
  * The other half is the update contract, which is what makes the page a board rather than a printout. Both
@@ -275,7 +275,7 @@ class AccessControlRenderTest {
         assertTrue(table.contains("<th></th>"), "the Edit column has no heading slot")
 
         assertEquals(
-            listOf(13, 13, 9, 1, 0),
+            listOf(15, 15, 11, 1, 0),
             rows.map { chipCount(roleRow(table, it)) },
             "a row does not hold the chips the picture ticks",
         )
@@ -330,7 +330,7 @@ class AccessControlRenderTest {
         // The table is what tells this reader which role a colleague is filed under, so it stays in full.
         assertEquals(seededRoles, roleNames(table), "the read-only table lost a row")
         assertEquals(
-            listOf(13, 13, 9, 1),
+            listOf(15, 15, 11, 1),
             seededRoles.map { chipCount(roleRow(table, it)) },
             "the read-only table lost a chip",
         )
@@ -399,12 +399,12 @@ class AccessControlRenderTest {
     }
 
     @Test
-    fun `the popup is the picture's thirteen boxes, in order, and posts to the pair the page swaps`() {
+    fun `the popup lists every permission in order and posts to the pair the page swaps`() {
         val html = page()
         val shut = modal(html)
         assertTrue(tag(html, "roleModal").contains("class=\"modal\""), "the popup lost its backdrop class")
         assertFalse(tag(html, "roleModal").contains("display:block"), "a closed popup prints itself open")
-        assertEquals(13, picks(shut).size, "the create form is not the picture's thirteen tick boxes")
+        assertEquals(15, picks(shut).size, "the create form did not include every permission")
         assertEquals(Permission.entries.map { it.key }, picks(shut).map { it.first }, "the boxes are not in the picture's order")
         assertTrue(ticked(shut).isEmpty(), "a create form opens with something already ticked")
         assertTrue(shut.contains("<h3>New role</h3>"), "the create popup is not titled as a create")
@@ -431,7 +431,7 @@ class AccessControlRenderTest {
             ticked(open).sorted(),
             "the boxes a row's Edit prints ticked are not that row's chips",
         )
-        assertEquals(13, picks(open).size, "the edit form lost a box nobody holds")
+        assertEquals(15, picks(open).size, "the edit form lost a permission")
 
         // The three hooks the in-place swap needs: this popup's own close pair, its name box, its block pair.
         assertEquals(2, occurrences(open, "data-role-modal-close=\"true\""), "the popup lost its × or its Cancel")
