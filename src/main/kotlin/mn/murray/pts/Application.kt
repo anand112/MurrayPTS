@@ -940,10 +940,26 @@ fun main() {
     val server = embeddedServer(Netty, port = port, host = host) {
         install(StatusPages) {
         exception<Throwable> { call, cause -> log.error("Unhandled error on ${call.request.httpMethod.value} ${call.request.path()}", cause)
-            call.respondText("Something went wrong. Please go back and try again.", status = HttpStatusCode.InternalServerError)
+            if (call.request.path().startsWith(JARVIS_API_PREFIX)) {
+                call.respondJarvisError(HttpStatusCode.InternalServerError, "internal_error", "An internal error occurred.")
+            } else {
+                call.respondText("Something went wrong. Please go back and try again.", status = HttpStatusCode.InternalServerError)
+            }
     }
-        status(HttpStatusCode.NotFound) { call, _ -> call.respondText("Page not found.", status = HttpStatusCode.NotFound)
+        status(HttpStatusCode.NotFound) { call, _ ->
+            if (call.request.path().startsWith(JARVIS_API_PREFIX)) {
+                call.respondJarvisError(HttpStatusCode.NotFound, "not_found", "The requested API resource was not found.")
+            } else {
+                call.respondText("Page not found.", status = HttpStatusCode.NotFound)
+            }
     }
+        status(HttpStatusCode.MethodNotAllowed) { call, _ ->
+            if (call.request.path().startsWith(JARVIS_API_PREFIX)) {
+                call.respondJarvisError(HttpStatusCode.MethodNotAllowed, "method_not_allowed", "This API is read-only.")
+            } else {
+                call.respondText("Method not allowed.", status = HttpStatusCode.MethodNotAllowed)
+            }
+        }
 }
         install(SecurityHeaders)
         // Only meaningful (and only safe) behind a proxy we trust — see AppConfig.trustProxy.
@@ -957,6 +973,7 @@ fun main() {
             }
         }
         routing {
+            jarvisApiRoute()
             staticResources("/static", "static")
             // Stage 7 moved the logo under /static/assets/; keep the legacy path resolving.
             get("/static/mms-logo.png") {

@@ -105,6 +105,15 @@ object AppConfig {
     val sessionCookieName: String get() = resolve("pts.session.cookie", "PTS_SESSION_COOKIE", "PTS_SID")
 
     /**
+     * Optional bearer credential for the read-only OpenJarvis integration. Configure a random value of at
+     * least 32 characters and a non-super-admin account with no permissions beyond VIEW_TEAMMATES_TASKS.
+     * Neither value is included in startup logs.
+     */
+    val jarvisApiToken: String get() = resolve("pts.jarvis.api.token", "PTS_JARVIS_API_TOKEN", "")
+    val jarvisApiEmployeeNumber: String
+        get() = resolve("pts.jarvis.api.employee", "PTS_JARVIS_API_EMPLOYEE_NUMBER", "")
+
+    /**
      * Session lifetime in hours. Absolute, not sliding: `SessionRepository.create` stamps
      * `expires_at = now + ttl` and `findValid` only reads it, so a session ends ttl hours after
      * login however actively the user works. Raise this if operators complain about being
